@@ -4,11 +4,13 @@ KeywordScope matches whole words and phrases, so "table" doesn't match
 "tablet" or "comfortable". Exclusions win over inclusions: "table-lamp" is out.
 Discover favours recall; Foundry's Extract confirms scope from the page itself.
 
-FURNITURE is the default for Furnish: indoor furniture as the vocabulary's
-furniture types describe it (backend/furnish-common vocabulary.json; a test
+FURNITURE is the default for Furnish: furniture, indoor and outdoor, as the
+vocabulary's furniture types describe it (backend/furnish-common vocabulary.json; a test
 checks every type name and alias is included, except NOT_INCLUDED). Vendors
 extend it with their own words. Exclusions are words that name something else
 ("lamp") or an accessory ("cover"), never colours or materials ("light", "cloth").
+The test of scope: a piece of furniture people would tell apart by looking at
+it. Mattresses, cushions, umbrellas and portable camp or beach chairs are out.
 """
 
 from __future__ import annotations
@@ -147,6 +149,26 @@ FURNITURE = KeywordScope.of(
         "office suite",
         "office collection",
         "desk set",
+        # outdoor
+        "adirondack",
+        "chaise",
+        "lounger",
+        "sunbed",
+        "rocker",
+        "patio set",
+        "conversation set",
+        "seating set",
+        "lounge set",
+        "bistro set",
+        "patio bar set",
+        "outdoor bar set",
+        "fire pit set",
+        "deck box",
+        "outdoor storage box",
+        "patio storage box",
+        "deck storage box",
+        "porch swing",
+        "patio swing",
     ],
     exclude=[
         # not furniture, though named after it
@@ -169,10 +191,6 @@ FURNITURE = KeywordScope.of(
         "toilet",
         "bath",
         "shower",
-        "fire",
-        "fire pit",
-        "firepit",
-        "propane",
         "heater",
         "massage",
         "massager",
@@ -183,7 +201,11 @@ FURNITURE = KeywordScope.of(
         "bicycle",
         "camp",
         "camping",
-        "beach",
+        "beach chair",
+        "beach cart",
+        "beach wagon",
+        "beach tent",
+        "beach towel",
         "pool",
         "floating",
         "pokmon",
@@ -240,12 +262,18 @@ FURNITURE = KeywordScope.of(
         "protector",
         "replacement",
         "hardware",
-        # outdoor: not in the vocabulary's furniture types (yet)
-        "outdoor",
-        "patio",
-        "garden",
-        "adirondack",
+        # outdoor things that aren't furniture
+        "garden bed",
+        "raised bed",
+        "table tennis",
+        "ping pong",
+        "pickleball",
+        "beach lounger",
+        "beach day",
         "umbrella",
+        "canopy",
+        "shed",
+        "grill",
         "hammock",
         "gazebo",
         "pergola",

@@ -53,11 +53,6 @@ class Costco(Vendor):
 
     scope_rules = FURNITURE.extend(
         exclude=[
-            # outdoor brands Costco sells under furniture words
-            "polywood",
-            "agio",
-            "sunvilla",
-            "loveteak",
             # gift and membership products listed among everything else
             "shop card",
             "gift card",

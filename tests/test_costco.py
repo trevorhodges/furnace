@@ -59,9 +59,8 @@ def test_not_product_urls(url):
 def test_costco_extends_furniture_scope():
     hint = lambda u: COSTCO.scope(COSTCO.product_ref(u))  # noqa: E731
     assert hint("https://www.costco.com/p/-/pierson-6-drawer-dresser/1").in_scope
-    assert not hint(
-        "https://www.costco.com/p/-/polywood-long-beach-barstool/2"
-    ).in_scope
+    # outdoor furniture is in scope (2026-12-12), Costco's outdoor brands too
+    assert hint("https://www.costco.com/p/-/polywood-long-beach-barstool/2").in_scope
     assert not hint("https://www.costco.com/p/-/costco-shop-card/10024438").in_scope
 
 

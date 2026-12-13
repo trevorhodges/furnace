@@ -1,5 +1,5 @@
 {
- "about": "Costco product slugs labelled from their pages' JSON-LD breadcrumbs (furniture = top category 'Furniture'), fetched 2026-12-12. Patio furniture is under 'Patio, Lawn & Garden', so it is labelled not-furniture, matching the scope's outdoor exclusion.",
+ "about": "Costco product slugs labelled from their pages' JSON-LD breadcrumbs, fetched 2026-12-12. Furniture: top category 'Furniture', or 'Patio, Lawn & Garden > Patio & Outdoor Furniture' except umbrellas.",
  "known_misses": {
   "dps-centurion-gaming-chair-with-adjustable-headrest": "Costco files gaming chairs under Computers; kept in scope on purpose: Extract decides",
   "dps-pro-bravent-elite-gaming-chair": "as above"
@@ -217,7 +217,7 @@
   },
   {
    "slug": "leisure-line-7-piece-outdoor-patio-dining-set-by-tangent",
-   "furniture": false,
+   "furniture": true,
    "breadcrumbs": "Patio, Lawn & Garden > Patio & Outdoor Furniture > Outdoor Patio Dining Sets"
   },
   {

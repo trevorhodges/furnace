@@ -61,11 +61,19 @@ def test_colours_and_materials_never_exclude(slug):
         "iron-table-lamp",
         "outdoor-patio-chair-cover",
         "4d-massage-chair",
-        "propane-fire-pit-table",
         "bath-vanity-with-sink",
         "xbox-series-x-console",
         "carters-blanket-sleeper",
         "queen-air-mattress-with-headboard",
+        "propane-fire-pit",
+        "cascade-mountain-tech-padded-camp-chair",
+        "tommy-bahama-hi-boy-beach-chair",
+        "glide-bikes-12-ezee-glider-balance-bike",
+        "pokmon-collectors-chest-plus-pencil-case",
+        "vita-keyhole-4-x-4-composting-garden-bed",
+        "stag-pacifica-outdoor-table-tennis-table-with-accessories-gray",
+        "sunvilla-13ft-round-3-tier-cantilever-umbrella",
+        "queen-mattress",
     ],
 )
 def test_things_named_after_furniture_are_out(slug):
@@ -84,3 +92,19 @@ def test_every_vocabulary_furniture_type_is_in_scope():
         if n.lower() not in NOT_INCLUDED and not FURNITURE.decide(n).in_scope
     ]
     assert missed == []
+
+
+@pytest.mark.parametrize(
+    "slug",
+    [
+        "polywood-long-beach-adirondack-chair",
+        "agio-7-piece-patio-dining-set",
+        "sunvilla-5-piece-woven-conversation-set",
+        "propane-fire-pit-table",
+        "brandemore-chaise-lounges-2-pack",
+        "outdoor-teak-bench",
+        "patio-porch-swing",
+    ],
+)
+def test_outdoor_furniture_is_in(slug):
+    assert FURNITURE.decide(slug).in_scope, FURNITURE.decide(slug)
