@@ -59,12 +59,14 @@ class WestElm(Vendor):
     # Plain HTTP and Jina get a 403 (2026-12-12); real Chrome got 10 of 10. Its
     # own profile, so it can run beside Costco's. At 90s, 5 pages in a row got a
     # 403 after 223 good ones (2026-12-13); after an hour's wait 120s got
-    # through. ~30 pages an hour.
+    # through, then stopped on 403s again while Pottery Barn ran: the two
+    # Williams-Sonoma sites seem to share one limit. 180s each when both run,
+    # ~20 pages an hour.
     page_fetch = FetchPlan(
         fetcher="chrome",
         options={"profile": "westelm"},
         concurrency=1,
-        delay_s=120.0,
+        delay_s=180.0,
         jitter=0.5,
         max_delay_s=300.0,
         stop_after_failures=5,
