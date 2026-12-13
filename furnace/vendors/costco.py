@@ -10,7 +10,14 @@ Checked 2026-12-12 (docs/design/ingestion-pipeline.md):
 - Category pages build their product grid in the browser, so they can't be
   used to discover products from plain HTML.
 - Product pages come through Jina without a key far more often than through
-  Zyte or local Chrome (fetcher pilot, ING-017).
+  Zyte or local Chrome (fetcher pilot, ING-017). Later the same day Costco's
+  bot check (Kasada) refused Jina too; real Chrome gets through.
+- Images: the HTML has no gallery <img> tags (the old .slick-slider carousel
+  is gone), but the page data names every gallery image with a full URL, e.g.
+  https://gdx-assets.costco.com/adobe/assets/urn:aaid:aem:<uuid>/as/
+  <item>-847_<set>_<n>.jpg (also .avif and ?width= sizes), including other
+  variants' sets. They download with plain HTTP, 2048x2048 JPEG, no bot check.
+  So saved pages are enough: Extract lists the URLs, Fetch downloads them.
 """
 
 from __future__ import annotations
