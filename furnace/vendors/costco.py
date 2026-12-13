@@ -41,11 +41,11 @@ class Costco(Vendor):
     discovery_fetch = FetchPlan(fetcher="http", delay_s=5.0, jitter=0.3)
     # Costco's bot check (Kasada) turned Jina and plain requests away
     # (2026-12-12); real Chrome with a persistent profile gets through. Slow:
-    # ~90 pages an hour, slowing down on blocks, stopping on a run of them.
+    # ~40 pages an hour, slowing down on blocks, stopping on a run of them.
     page_fetch = FetchPlan(
         fetcher="chrome",
         concurrency=1,
-        delay_s=40.0,
+        delay_s=90.0,
         jitter=0.5,
         max_delay_s=300.0,
         stop_after_failures=5,
