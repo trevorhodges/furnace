@@ -57,12 +57,14 @@ class WestElm(Vendor):
     ]
     discovery_fetch = FetchPlan(fetcher="http", delay_s=5.0, jitter=0.3)
     # Plain HTTP and Jina get a 403 (2026-12-12); real Chrome got 10 of 10. Its
-    # own profile, so it can run beside Costco's. ~40 pages an hour, as Costco.
+    # own profile, so it can run beside Costco's. At 90s, 5 pages in a row got a
+    # 403 after 223 good ones (2026-12-13); after an hour's wait 120s got
+    # through. ~30 pages an hour.
     page_fetch = FetchPlan(
         fetcher="chrome",
         options={"profile": "westelm"},
         concurrency=1,
-        delay_s=90.0,
+        delay_s=120.0,
         jitter=0.5,
         max_delay_s=300.0,
         stop_after_failures=5,
