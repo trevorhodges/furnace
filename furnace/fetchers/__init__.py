@@ -7,7 +7,7 @@ from typing import Any, Optional
 from furnace.config import Settings
 from furnace.fetchers.base import Fetcher
 
-NAMES = ("zyte", "jina", "http", "playwright")
+NAMES = ("zyte", "jina", "http", "playwright", "chrome")
 
 
 def make_fetcher(
@@ -29,6 +29,21 @@ def make_fetcher(
         from furnace.fetchers.playwright import PlaywrightFetcher
 
         return PlaywrightFetcher(options)
+    if name == "chrome":
+        from furnace.fetchers.playwright import PlaywrightFetcher
+
+        # Real Chrome, a visible window, a persistent profile: looks like a person
+        return PlaywrightFetcher(
+            {
+                "channel": "chrome",
+                "headless": False,
+                "user_data_dir": str(settings.chrome_profile),
+                "challenge_wait_ms": 30000,
+                "settle_ms": 2000,
+                **(options or {}),
+            },
+            name="chrome",
+        )
     raise ValueError(f"unknown fetcher {name!r}; choose from {', '.join(NAMES)}")
 
 

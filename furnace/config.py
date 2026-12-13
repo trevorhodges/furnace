@@ -41,6 +41,10 @@ class Settings(BaseModel):
     mongodb_uri: str = "mongodb://localhost:27017"
     mongodb_database: str = "ingest"
 
+    # The chrome fetcher's own Chrome profile (cookies kept between runs). Not
+    # your everyday profile: Chrome won't automate that one, and locks it.
+    chrome_profile: Path = Path.home() / ".furnace" / "chrome-profile"
+
     def __repr__(self) -> str:  # never print keys
         return f"Settings(store={self.store!r}, local_dir={str(self.local_dir)!r})"
 
@@ -63,5 +67,6 @@ class Settings(BaseModel):
             "s3_secret_key": "FURNACE_S3_SECRET_KEY",
             "mongodb_uri": "FURNACE_MONGODB_URI",
             "mongodb_database": "FURNACE_MONGODB_DATABASE",
+            "chrome_profile": "FURNACE_CHROME_PROFILE",
         }
         return cls(**{f: merged[e] for f, e in names.items() if merged.get(e)})

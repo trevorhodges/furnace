@@ -27,6 +27,11 @@ make status VENDOR=costco      # what the catalog holds
 make pilot ARGS="--fetchers jina zyte --limit 10"   # fetcher comparison (ING-017)
 ```
 
+Costco pages come through `--fetcher chrome` (its default): real Chrome in a
+visible window, with Furnace's own profile in `~/.furnace/chrome-profile`
+(`FURNACE_CHROME_PROFILE`), which keeps its cookies between runs. Costco's
+bot check (Kasada) answers Jina and plain requests with a 429 challenge page.
+
 `--store local` (the default, `FURNACE_STORE`) writes bronze to `furnace/bronze/`
 with the catalog in `bronze/_catalog/`; `--store s3` writes to the `bronze`
 bucket on Concierge's MinIO and the catalog to MongoDB's `ingest` database.
@@ -46,7 +51,7 @@ Generic code knows nothing about any vendor; each vendor is one module.
 | `furnace/vendors/base.py` | `Vendor`: sources, `product_ref()` (canonical URL and vendor key), `scope()`, fetch plans |
 | `furnace/vendors/costco.py` | Costco's adapter |
 | `furnace/records.py` | `FetchResult` (what a fetcher returns) and `FetchRecord` (what is stored) |
-| `furnace/fetchers/` | `base.Fetcher` and the `zyte`, `jina`, `http`, `playwright` fetchers |
+| `furnace/fetchers/` | `base.Fetcher` and the `zyte`, `jina`, `http`, `playwright` and `chrome` (real Chrome, persistent profile) fetchers |
 | `furnace/bronze.py` | The write-once store: filesystem and S3 backends, bronze layout |
 | `furnace/catalog.py` | URLs, fetches and discovery runs: `FileCatalog` (local) and `MongoCatalog` (`ingest`) |
 | `furnace/fetch.py`, `furnace/__main__.py` | The Fetch step and the CLI |
