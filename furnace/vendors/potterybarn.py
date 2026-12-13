@@ -37,8 +37,11 @@ Checked 2026-12-12:
   meanwhile, so the limit is per site. After an hour's pause, 20 of 20 came
   through at 150s apart. At 150s it ran clean ~1.5 hours (13:37-15:01), then
   403s mixed with ok again, and West Elm was blocked from 15:18 too: the limit
-  may count all Williams-Sonoma traffic from this machine. Now 180s apart
-  (~20 an hour).
+  may count all Williams-Sonoma traffic from this machine. At 180s, after a
+  5.5-hour pause, it ran clean ~1.5 hours (31 pages, 21:15-22:40) and was
+  blocked again, while West Elm ran clean throughout. Since the first block,
+  each run lasts ~1.5-2 hours whatever the pace: more like a distrusted
+  browser session than a rate limit. Unresolved (ING-035).
 """
 
 from __future__ import annotations
