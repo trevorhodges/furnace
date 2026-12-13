@@ -35,7 +35,10 @@ Checked 2026-12-12:
   hours (182 pages), then got 403s mixed with real pages until it stopped
   (2026-12-13 10:06-11:40 UTC). West Elm, same CDN and machine, ran clean
   meanwhile, so the limit is per site. After an hour's pause, 20 of 20 came
-  through at 150s apart, so pages are now 150s apart (~24 an hour).
+  through at 150s apart. At 150s it ran clean ~1.5 hours (13:37-15:01), then
+  403s mixed with ok again, and West Elm was blocked from 15:18 too: the limit
+  may count all Williams-Sonoma traffic from this machine. Now 180s apart
+  (~20 an hour).
 """
 
 from __future__ import annotations
@@ -66,13 +69,13 @@ class PotteryBarn(Vendor):
     ]
     discovery_fetch = FetchPlan(fetcher="http", delay_s=5.0, jitter=0.3)
     # Plain HTTP gets a 403 (2026-12-12); real Chrome got 10 of 10. Its own
-    # profile, so it can run beside Costco's and West Elm's. ~24 pages an hour:
-    # at 90s apart the site began to block after ~4 hours.
+    # profile, so it can run beside Costco's and West Elm's. ~20 pages an hour:
+    # at 90s and 150s apart the site began to block after 1.5-4 hours.
     page_fetch = FetchPlan(
         fetcher="chrome",
         options={"profile": "potterybarn"},
         concurrency=1,
-        delay_s=150.0,
+        delay_s=180.0,
         jitter=0.5,
         max_delay_s=300.0,
         stop_after_failures=5,
