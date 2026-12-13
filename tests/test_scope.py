@@ -74,6 +74,7 @@ def test_colours_and_materials_never_exclude(slug):
         "stag-pacifica-outdoor-table-tennis-table-with-accessories-gray",
         "sunvilla-13ft-round-3-tier-cantilever-umbrella",
         "queen-mattress",
+        "satin-nickel-cabinet-knob-10-pack",
     ],
 )
 def test_things_named_after_furniture_are_out(slug):

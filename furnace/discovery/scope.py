@@ -262,6 +262,10 @@ FURNITURE = KeywordScope.of(
         "protector",
         "replacement",
         "hardware",
+        "knob",
+        "drawer pull",
+        "cabinet pull",
+        "hinge",
         # outdoor things that aren't furniture
         "garden bed",
         "raised bed",
