@@ -5,6 +5,7 @@ Layout (docs/design/ingestion-pipeline.md#bronze-layout):
     pages/<vendor>/<url_key>/<stamp>.<fetcher>.html.gz      the page
     pages/<vendor>/<url_key>/<stamp>.<fetcher>.json         its FetchRecord
     listings/<vendor>/<url_key>/...                         the same, for listings
+    sitemaps/<vendor>/<url_key>/<stamp>.<fetcher>.xml.gz    robots.txt (.txt), sitemaps
     images/sha256/<ab>/<sha256>.<ext>                       images, by content
 
 The .json beside each object makes bronze readable without the catalog, and lets
@@ -22,6 +23,14 @@ from typing import Optional
 from furnace.keys import check_vendor, stamp, url_key
 from furnace.records import FetchRecord, FetchResult, Kind, Outcome
 
+TEXT_EXTENSIONS = {
+    "text/html": "html",
+    "application/xhtml+xml": "html",
+    "application/xml": "xml",
+    "text/xml": "xml",
+    "text/plain": "txt",
+    "application/json": "json",
+}
 IMAGE_EXTENSIONS = {
     "image/jpeg": "jpg",
     "image/png": "png",
@@ -151,7 +160,7 @@ class BronzeStore:
             prefix = f"{kind.value}s/{vendor}/{key}/{stamp(result.started_at)}"
             prefix += f".{result.fetcher}"
             if stored_ok:
-                object_key = f"{prefix}.html.gz"
+                object_key = f"{prefix}.{_text_extension(result)}.gz"
                 self.backend.write(
                     object_key, gzip.compress(result.body, mtime=0), "application/gzip"
                 )
@@ -198,3 +207,19 @@ class BronzeStore:
         mime = (result.content_type or "").split(";")[0].strip().lower()
         ext = IMAGE_EXTENSIONS.get(mime, "bin")
         return f"images/sha256/{digest[:2]}/{digest}.{ext}"
+
+
+def _text_extension(result: FetchResult) -> str:
+    mime = (result.content_type or "").split(";")[0].strip().lower()
+    if mime in TEXT_EXTENSIONS:
+        return TEXT_EXTENSIONS[mime]
+    body = (result.body or b"")[:200].lstrip()
+    if body.startswith(b"\x1f\x8b"):
+        return "bin"  # already compressed (a .xml.gz sitemap): kept as received
+    if (
+        body.startswith(b"<?xml")
+        or body.startswith(b"<urlset")
+        or body.startswith(b"<sitemapindex")
+    ):
+        return "xml"
+    return "html" if body[:1] == b"<" else "bin"

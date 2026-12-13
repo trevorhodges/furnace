@@ -1,5 +1,6 @@
 httpx>=0.27
 pydantic>=2.7
+defusedxml>=0.7  # sitemap XML from vendors is untrusted
 pymongo>=4.9
 boto3>=1.34
 # playwright fetcher only: after installing, run `.venv/bin/playwright install chromium`

@@ -125,5 +125,52 @@ def test_run_fetch_records_every_attempt(tmp_path):
     assert len(fetcher.seen) == 2  # the fragment duplicate is fetched once
     assert [r.outcome for r in records] == [Outcome.ok, Outcome.blocked]
     assert {r.fetch_id for r in catalog.fetches()} == {r.fetch_id for r in records}
-    urls_doc = json.loads((tmp_path / "_catalog" / "urls.json").read_text())
-    assert {d["last_outcome"] for d in urls_doc.values()} == {"ok", "blocked"}
+    entries = catalog.entries("costco")
+    assert {e.last_outcome for e in entries} == {Outcome.ok, Outcome.blocked}
+    assert {e.failures for e in entries} == {0, 1}
+
+
+def test_pacer_backs_off_on_failures_and_stops():
+    import random
+
+    from furnace.fetch import Pacer
+
+    p = Pacer(
+        10, jitter=0.5, max_delay_s=60, stop_after_failures=3, rng=random.Random(1)
+    )
+    assert 5 <= p.after(Outcome.ok) <= 15
+    assert 10 <= p.after(Outcome.blocked) <= 30  # 20s +-50%
+    assert 20 <= p.after(Outcome.error) <= 60  # 40s
+    assert not p.stopped
+    p.after(Outcome.not_found)  # the vendor answered: not a failure
+    assert p.failures == 0
+    for _ in range(3):
+        p.after(Outcome.blocked)
+    assert p.stopped and p.failures == 3
+
+
+def test_run_fetch_stops_on_a_run_of_failures(tmp_path):
+    from furnace.fetch import Pacer
+
+    class Blocked(Fetcher):
+        name = "blocked"
+
+        def fetch(self, url):
+            return FetchResult(
+                url=url, fetcher=self.name, outcome=Outcome.blocked, http_status=403
+            )
+
+    catalog = FileCatalog(tmp_path)
+    urls = [f"https://www.costco.com/p/-/x/{i}" for i in range(10)]
+    records = run_fetch(
+        urls,
+        vendor="costco",
+        fetcher=Blocked(),
+        store=BronzeStore(FilesystemBackend(tmp_path)),
+        catalog=catalog,
+        concurrency=1,
+        sleep=lambda s: None,
+        pacer=Pacer(1, stop_after_failures=3),
+    )
+    assert len(records) == 3
+    assert len(catalog.entries("costco")) == 3  # the other 7 were never tried

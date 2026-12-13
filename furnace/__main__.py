@@ -1,4 +1,11 @@
-"""Command line: python -m furnace fetch --vendor costco --fetcher jina URL ..."""
+"""Command line.
+
+python -m furnace discover --vendor costco        sitemaps -> catalog
+python -m furnace fetch --vendor costco --due     due product pages -> bronze
+python -m furnace fetch --vendor costco URL ...   these URLs -> bronze
+python -m furnace status --vendor costco          what the catalog holds
+python -m furnace urls --vendor costco --in-scope one URL per line
+"""
 
 from __future__ import annotations
 
@@ -6,14 +13,19 @@ import argparse
 import json
 import logging
 import sys
+from collections import Counter
 from pathlib import Path
 
 from furnace.bronze import BronzeStore, FilesystemBackend, S3Backend
 from furnace.catalog import Catalog, FileCatalog, MongoCatalog
 from furnace.config import Settings
-from furnace.fetch import run_fetch
+from furnace.discovery.model import UrlStatus
+from furnace.discovery.run import run_discover
+from furnace.fetch import Pacer, run_fetch
 from furnace.fetchers import NAMES, make_fetcher
-from furnace.records import Kind
+from furnace.records import Kind, utc_now
+from furnace.selection import select_due
+from furnace.vendors import VENDORS, get_vendor
 
 
 def open_stores(settings: Settings) -> tuple[BronzeStore, Catalog]:
@@ -45,63 +57,214 @@ def parse_option(text: str) -> tuple[str, object]:
         return key, value
 
 
-def main(argv=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="furnace")
+    parser.add_argument(
+        "--store", choices=["local", "s3"], help="overrides FURNACE_STORE"
+    )
     sub = parser.add_subparsers(dest="command", required=True)
-    fetch = sub.add_parser("fetch", help="fetch URLs into bronze")
+
+    def vendor_arg(p, required=True):
+        p.add_argument("--vendor", required=required, choices=sorted(VENDORS))
+
+    discover = sub.add_parser("discover", help="read sitemaps into the catalog")
+    vendor_arg(discover)
+
+    fetch = sub.add_parser("fetch", help="fetch product pages into bronze")
+    vendor_arg(fetch)
     fetch.add_argument("urls", nargs="*")
     fetch.add_argument("--urls-file", type=Path, help="one URL per line")
-    fetch.add_argument("--vendor", required=True)
-    fetch.add_argument("--fetcher", choices=NAMES, required=True)
-    fetch.add_argument("--kind", choices=[k.value for k in Kind], default="page")
+    fetch.add_argument(
+        "--due",
+        action="store_true",
+        help="fetch what the catalog says is due (new, retries)",
+    )
+    fetch.add_argument("--limit", type=int, help="with --due: at most this many")
+    fetch.add_argument("--fetcher", choices=NAMES, help="default: the vendor's")
     fetch.add_argument(
         "-o",
         "--option",
         type=parse_option,
         action="append",
-        default=[],
-        help="fetcher option key=value, e.g. -o mode=http",
+        default=None,
+        help="fetcher option key=value",
     )
-    fetch.add_argument("--concurrency", type=int, default=2)
-    fetch.add_argument("--delay", type=float, default=1.0, help="seconds per worker")
-    fetch.add_argument(
-        "--store", choices=["local", "s3"], help="overrides FURNACE_STORE"
-    )
-    args = parser.parse_args(argv)
+    fetch.add_argument("--concurrency", type=int)
+    fetch.add_argument("--delay", type=float, help="seconds per worker")
 
+    status = sub.add_parser("status", help="summarise the catalog")
+    vendor_arg(status)
+
+    urls = sub.add_parser("urls", help="print catalog URLs, one per line")
+    vendor_arg(urls)
+    urls.add_argument("--in-scope", action="store_true")
+    urls.add_argument("--status", choices=[s.value for s in UrlStatus])
+    urls.add_argument(
+        "--fetched",
+        choices=["ok", "never", "failed"],
+        help="ok: we hold a good page; failed: tried, never got one",
+    )
+    return parser
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request
     settings = Settings.load()
     if args.store:
         settings.store = args.store
+    vendor = get_vendor(args.vendor)
+    store, catalog = open_stores(settings)
+    try:
+        return COMMANDS[args.command](args, settings, vendor, store, catalog)
+    finally:
+        catalog.close()
 
+
+def cmd_discover(args, settings, vendor, store, catalog) -> int:
+    plan = vendor.discovery_fetch
+    with make_fetcher(plan.fetcher, settings, plan.options) as fetcher:
+        run = run_discover(vendor, fetcher, store, catalog)
+    c = run.counts
+    print(f"discover {vendor.name}: {'complete' if run.complete else 'INCOMPLETE'}")
+    for s in run.sources:
+        print(
+            f"  {s.kind:7} {s.entries:6} {s.url}"
+            + (f"  ({s.error})" if s.error else "")
+        )
+    print(
+        f"  listed {c.listed}, products {c.products} "
+        f"(in scope {c.in_scope}, out {c.out_of_scope}), not products {c.not_products}, "
+        f"duplicates {c.duplicates}"
+    )
+    print(f"  new {c.new}, returned {c.returned}, now missing {c.missing}")
+    for w in run.warnings:
+        print(f"  warning: {w}")
+    return 0 if run.complete else 1
+
+
+def cmd_fetch(args, settings, vendor, store, catalog) -> int:
     urls = list(args.urls)
     if args.urls_file:
         urls += [
             u.strip() for u in args.urls_file.read_text().splitlines() if u.strip()
         ]
+    if args.due:
+        due = select_due(
+            catalog.entries(vendor.name), vendor.retry, utc_now(), limit=args.limit
+        )
+        urls += [e.url for e in due]
+        print(f"{len(due)} due", file=sys.stderr)
     if not urls:
-        parser.error("give URLs or --urls-file")
+        print("nothing to fetch", file=sys.stderr)
+        return 0
+    # Product URLs in their canonical form, so fetches land on the product's entry
+    urls = [ref.url if (ref := vendor.product_ref(u)) else u for u in urls]
+    plan = vendor.page_fetch
+    fetcher_name = args.fetcher or plan.fetcher
+    options = (
+        dict(args.option)
+        if args.option is not None
+        else (plan.options if fetcher_name == plan.fetcher else {})
+    )
+    with make_fetcher(fetcher_name, settings, options) as fetcher:
+        records = run_fetch(
+            urls,
+            vendor=vendor.name,
+            fetcher=fetcher,
+            store=store,
+            catalog=catalog,
+            kind=Kind.page,
+            concurrency=args.concurrency or plan.concurrency,
+            pacer=Pacer.of(plan, args.delay),
+        )
+    outcomes = Counter(r.outcome.value for r in records)
+    if len(records) < len(set(urls)):
+        outcomes["not tried (stopped)"] = len(set(urls)) - len(records)
+    print(
+        f"fetched {len(records)}: "
+        + ", ".join(f"{k} {v}" for k, v in outcomes.items()),
+        file=sys.stderr,
+    )
+    return 0 if outcomes.get("ok", 0) == len(records) else 1
 
-    store, catalog = open_stores(settings)
-    try:
-        with make_fetcher(args.fetcher, settings, dict(args.option)) as fetcher:
-            records = run_fetch(
-                urls,
-                vendor=args.vendor,
-                fetcher=fetcher,
-                store=store,
-                catalog=catalog,
-                kind=Kind(args.kind),
-                concurrency=args.concurrency,
-                delay_s=args.delay,
+
+def cmd_status(args, settings, vendor, store, catalog) -> int:
+    entries = catalog.entries(vendor.name)
+    now = utc_now()
+    scoped = [e for e in entries if e.in_scope]
+    print(f"{vendor.display_name}: {len(entries)} product URLs")
+    print("  status:   " + _counts(e.status.value for e in entries))
+    print(
+        "  scope:    "
+        + _counts(
+            {True: "in", False: "out", None: "unclassified"}[e.in_scope]
+            for e in entries
+        )
+    )
+    print(
+        "  in scope: "
+        + _counts(
+            "have page"
+            if e.last_ok_at
+            else (
+                "never fetched"
+                if e.last_fetched_at is None
+                else f"failing ({e.last_outcome.value})"
             )
-    finally:
-        catalog.close()
-    ok = sum(r.outcome.value == "ok" for r in records)
-    print(f"{ok}/{len(records)} fetched ok", file=sys.stderr)
-    return 0 if ok == len(records) else 1
+            for e in scoped
+        )
+    )
+    due = select_due(entries, vendor.retry, now)
+    print(f"  due now:  {len(due)}")
+    reasons = Counter(e.scope_reason for e in scoped)
+    print(
+        "  top scope reasons: "
+        + ", ".join(f"{r} {n}" for r, n in reasons.most_common(8))
+    )
+    runs = list(catalog.runs(vendor.name))
+    if runs:
+        last = runs[-1]
+        print(
+            f"  last discovery: {last.started_at:%Y-%m-%d %H:%M} UTC, "
+            f"{'complete' if last.complete else 'incomplete'}, "
+            f"{last.counts.products} products, {last.counts.new} new, "
+            f"{last.counts.missing} missing"
+        )
+    return 0
 
+
+def cmd_urls(args, settings, vendor, store, catalog) -> int:
+    for e in sorted(catalog.entries(vendor.name), key=lambda e: e.url):
+        if args.in_scope and not e.in_scope:
+            continue
+        if args.status and e.status.value != args.status:
+            continue
+        state = (
+            "ok" if e.last_ok_at else "never" if e.last_fetched_at is None else "failed"
+        )
+        wanted = {
+            "ok": state == "ok",
+            "never": state == "never",
+            "failed": state == "failed",
+            None: True,
+        }
+        if wanted[args.fetched]:
+            print(e.url)
+    return 0
+
+
+def _counts(values) -> str:
+    return ", ".join(f"{k} {v}" for k, v in Counter(values).most_common())
+
+
+COMMANDS = {
+    "discover": cmd_discover,
+    "fetch": cmd_fetch,
+    "status": cmd_status,
+    "urls": cmd_urls,
+}
 
 if __name__ == "__main__":
     sys.exit(main())

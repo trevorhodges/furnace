@@ -1,0 +1,86 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from furnace.discovery.scope import FURNITURE, NOT_INCLUDED, KeywordScope, words
+
+VOCABULARY = (
+    Path(__file__).resolve().parents[2]
+    / "backend/furnish-common/furnish_common/colors/vocabulary.json"
+)
+
+
+def test_words_are_lowercase_and_singular():
+    assert words("Dining-Chairs_SET of 2") == ["dining", "chair", "set", "of", "2"]
+    assert words("benches dresses glass status chaise") == [
+        "bench",
+        "dress",
+        "glass",
+        "status",
+        "chaise",
+    ]
+
+
+def test_whole_words_only():
+    scope = KeywordScope.of(include=["table"])
+    assert scope.decide("oak-dining-table").in_scope
+    assert not scope.decide("android-tablet").in_scope
+    assert not scope.decide("comfortable-vegetable-stable").in_scope
+
+
+def test_exclusion_wins_and_reports_the_longest_phrase():
+    scope = KeywordScope.of(include=["table", "coffee table"], exclude=["lamp"])
+    d = scope.decide("coffee-table-with-lamp")
+    assert (d.in_scope, d.reason) == (False, "exclude:lamp")
+    assert scope.decide("lift-top-coffee-table").reason == "include:coffee table"
+
+
+def test_extend_adds_words_without_changing_the_original():
+    extended = FURNITURE.extend(exclude=["polywood"])
+    assert not extended.decide("polywood-adirondack-bench").in_scope
+    assert FURNITURE.decide("polywood-storage-bench").in_scope
+
+
+@pytest.mark.parametrize(
+    "slug",
+    [
+        "light-gray-fabric-sofa",
+        "cloth-upholstered-accent-chair",
+        "hairpin-leg-coffee-table",
+        "natural-linen-headboard",
+    ],
+)
+def test_colours_and_materials_never_exclude(slug):
+    assert FURNITURE.decide(slug).in_scope, FURNITURE.decide(slug)
+
+
+@pytest.mark.parametrize(
+    "slug",
+    [
+        "iron-table-lamp",
+        "outdoor-patio-chair-cover",
+        "4d-massage-chair",
+        "propane-fire-pit-table",
+        "bath-vanity-with-sink",
+        "xbox-series-x-console",
+        "carters-blanket-sleeper",
+        "queen-air-mattress-with-headboard",
+    ],
+)
+def test_things_named_after_furniture_are_out(slug):
+    assert not FURNITURE.decide(slug).in_scope, FURNITURE.decide(slug)
+
+
+@pytest.mark.skipif(not VOCABULARY.exists(), reason="furnish-common not checked out")
+def test_every_vocabulary_furniture_type_is_in_scope():
+    types = json.loads(VOCABULARY.read_text())["furnitureTypes"]
+    names = [t["name"] for t in types] + [
+        a for t in types for a in t.get("aliases", [])
+    ]
+    missed = [
+        n
+        for n in names
+        if n.lower() not in NOT_INCLUDED and not FURNITURE.decide(n).in_scope
+    ]
+    assert missed == []

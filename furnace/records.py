@@ -24,6 +24,7 @@ class Outcome(str, Enum):
 class Kind(str, Enum):
     page = "page"  # a product page
     listing = "listing"  # a category or search listing page
+    sitemap = "sitemap"  # a robots.txt or sitemap, read by Discover
     image = "image"  # a product image
 
 

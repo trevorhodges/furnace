@@ -1,0 +1,429 @@
+{
+ "about": "Costco product slugs labelled from their pages' JSON-LD breadcrumbs (furniture = top category 'Furniture'), fetched 2026-12-12. Patio furniture is under 'Patio, Lawn & Garden', so it is labelled not-furniture, matching the scope's outdoor exclusion.",
+ "known_misses": {
+  "dps-centurion-gaming-chair-with-adjustable-headrest": "Costco files gaming chairs under Computers; kept in scope on purpose: Extract decides",
+  "dps-pro-bravent-elite-gaming-chair": "as above"
+ },
+ "labels": [
+  {
+   "slug": "30-decorated-wreath-with-micro-led-lights",
+   "furniture": false,
+   "breadcrumbs": "Holiday & Seasonal > Christmas & Holiday > Christmas Decorations > Christmas Wreaths, Garlands & Centerpieces"
+  },
+  {
+   "slug": "anabei-washable-modular-ottoman",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Ottomans & Benches"
+  },
+  {
+   "slug": "anistyn-nightstand",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Bedroom Furniture > Nightstands & Bedside Tables"
+  },
+  {
+   "slug": "antilles-2-piece-leather-sectional",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Sectional Sofas"
+  },
+  {
+   "slug": "aralie-dining-chair-2-pack",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Kitchen & Dining Room Furniture > Kitchen & Dining Chairs"
+  },
+  {
+   "slug": "ashfield-bedroom-collection-in-white",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Bedroom Furniture > Bedroom Sets > King Bedroom Sets"
+  },
+  {
+   "slug": "backyard-discovery-edgewood-swing-set-do-it-yourself",
+   "furniture": false,
+   "breadcrumbs": "Patio, Lawn & Garden > Playground & Playsets > Playsets & Swing Sets"
+  },
+  {
+   "slug": "barcalounger-renwick-leather-power-recliner-with-zero-gravity-and-power-headrest",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Recliners"
+  },
+  {
+   "slug": "brightport-gas-lift-adjustable-stool",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Kitchen & Dining Room Furniture > Bar Stools & Counter Stools"
+  },
+  {
+   "slug": "broan-cleancover-bath-ventilation-fan-with-humidity-sensing-control-switch",
+   "furniture": false,
+   "breadcrumbs": "Home Improvement > Bathroom Remodel & Renovations > Bathroom Hardware"
+  },
+  {
+   "slug": "burleigh-king-bedroom-collection",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Bedroom Furniture > Bedroom Sets > King Bedroom Sets"
+  },
+  {
+   "slug": "callaway-edge-10-piece-mens-graphite-golf-club-set-right-handed",
+   "furniture": false,
+   "breadcrumbs": "Sports & Fitness > Golf > Golf Clubs"
+  },
+  {
+   "slug": "calvin-klein-youth-boxer-brief-underwear-6-pack",
+   "furniture": false,
+   "breadcrumbs": "Clothing, Luggage & Handbags > Clothing for Youth > Socks, Underwear, Accessories for Youth"
+  },
+  {
+   "slug": "cangshan-alps-series-german-steel-15-piece-knife-in-drawer-set",
+   "furniture": false,
+   "breadcrumbs": "Home & Kitchen > Cutlery & Kitchen Knives > Kitchen Knife Sets"
+  },
+  {
+   "slug": "cascade-mountain-tech-padded-camp-chair",
+   "furniture": false,
+   "breadcrumbs": "Sports & Fitness > Camping Gear > Beach & Camping Chairs"
+  },
+  {
+   "slug": "casey-twin-upholstered-bed",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Kids' & Baby Furniture > Kids Beds"
+  },
+  {
+   "slug": "catalina-creek-media-dresser",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Bedroom Furniture > Dressers & Chest of Drawers"
+  },
+  {
+   "slug": "cheyenne-bedroom-collection",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Bedroom Furniture > Bedroom Sets"
+  },
+  {
+   "slug": "coddle-aria-fabric-sleeper-sofa-with-reversible-chaise-and-storage-beige",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Sofas & Couches"
+  },
+  {
+   "slug": "doordash-two-50-egift-cards",
+   "furniture": false,
+   "breadcrumbs": "Gift Cards & Tickets > Entertainment & Lifestyle Gift Cards"
+  },
+  {
+   "slug": "dove-moisturizing-beauty-bar-soap-sensitive-skin-375-oz-16-bars",
+   "furniture": false,
+   "breadcrumbs": "Health & Personal Care > Personal Care > Soap & Bodywash"
+  },
+  {
+   "slug": "dps-centurion-gaming-chair-with-adjustable-headrest",
+   "furniture": false,
+   "breadcrumbs": "Computers > PC Gaming > Gaming Chairs"
+  },
+  {
+   "slug": "dps-pro-bravent-elite-gaming-chair",
+   "furniture": false,
+   "breadcrumbs": "Computers > PC Gaming > Gaming Chairs"
+  },
+  {
+   "slug": "drustan-king-bedroom-collection",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Bedroom Furniture > Bedroom Sets > King Bedroom Sets"
+  },
+  {
+   "slug": "easley-fabric-swivel-glider",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Accent & Living Room Chairs"
+  },
+  {
+   "slug": "eatsmart-precision-calpal-digital-bathroom-scale",
+   "furniture": false,
+   "breadcrumbs": "Home Improvement > Bathroom Remodel & Renovations > Bathroom Hardware"
+  },
+  {
+   "slug": "flexsteel-melody-35-round-coffee-table",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Accent & Coffee Tables"
+  },
+  {
+   "slug": "flexsteel-watson-75-wood-dining-table",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Kitchen & Dining Room Furniture > Kitchen & Dining Room Tables"
+  },
+  {
+   "slug": "frigidaire-gallery-garage-ready-7-cu-ft-convertible-chest-freezer-with-black-granite-finish",
+   "furniture": false,
+   "breadcrumbs": "Appliances > Freezers & Ice Makers > Freezers > Chest Freezers"
+  },
+  {
+   "slug": "harley-leather-swivel-accent-chair",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Accent & Living Room Chairs"
+  },
+  {
+   "slug": "harrington-adjustable-height-desk-3-piece-office-suite",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Office & Home Office Furniture > Desks & Workstations > Standing & Height Adjustable Desks"
+  },
+  {
+   "slug": "harrison-corner-desk",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Office & Home Office Furniture > Desks & Workstations > Computer Desks"
+  },
+  {
+   "slug": "harrison-dining-chair-2-pack",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Kitchen & Dining Room Furniture > Kitchen & Dining Chairs"
+  },
+  {
+   "slug": "harvest-right-home-pro-large-freeze-dryer",
+   "furniture": false,
+   "breadcrumbs": "Appliances > Small Kitchen Appliances > Specialty Appliances > Freeze Dryers"
+  },
+  {
+   "slug": "henredon-essex-hill-sofa-chaise",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Sectional Sofas"
+  },
+  {
+   "slug": "henredon-murphy-fabric-modular-sectional-with-ottoman",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Sectional Sofas"
+  },
+  {
+   "slug": "henredon-murphy-swivel-boucle-chair",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Accent & Living Room Chairs"
+  },
+  {
+   "slug": "hunter-avia-ii-led-52-indoor-ceiling-fan-with-light-and-remote",
+   "furniture": false,
+   "breadcrumbs": "Home Improvement > Lighting & Ceiling Light Fixtures > Ceiling Fans > Indoor Ceiling Fans"
+  },
+  {
+   "slug": "kellen-72-ladder-bookcase",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Office & Home Office Furniture > Bookcases & Bookshelves"
+  },
+  {
+   "slug": "keter-cortina-9-x-7-premium-modern-outdoor-storage-shed",
+   "furniture": false,
+   "breadcrumbs": "Patio, Lawn & Garden > Outdoor Storage Sheds"
+  },
+  {
+   "slug": "laredo-92-110-extending-dining-table",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Kitchen & Dining Room Furniture > Kitchen & Dining Room Tables"
+  },
+  {
+   "slug": "larry-bird-magic-johnson-autographed-framed-16-x-20-photo-beckett-authenticated",
+   "furniture": false,
+   "breadcrumbs": "Sports & Fitness > Sports Memorabilia & Collectibles > Sports Photos, Posters & Artwork"
+  },
+  {
+   "slug": "leisure-line-7-piece-outdoor-patio-dining-set-by-tangent",
+   "furniture": false,
+   "breadcrumbs": "Patio, Lawn & Garden > Patio & Outdoor Furniture > Outdoor Patio Dining Sets"
+  },
+  {
+   "slug": "leyera-dining-collection",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Kitchen & Dining Room Furniture > Kitchen & Dining Room Sets"
+  },
+  {
+   "slug": "liviana-fabric-queen-sleeper-sofa",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Sofas & Couches"
+  },
+  {
+   "slug": "matteo-nubuck-leather-sectional",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Sectional Sofas"
+  },
+  {
+   "slug": "mendocino-tall-chest",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Bedroom Furniture > Dressers & Chest of Drawers"
+  },
+  {
+   "slug": "mikasa-lucia-1810-stainless-steel-20-piece-flatware-set",
+   "furniture": false,
+   "breadcrumbs": "Home & Kitchen > Tableware > Flatware Sets"
+  },
+  {
+   "slug": "natuzzi-group-leather-swivel-accent-chair",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Accent & Living Room Chairs"
+  },
+  {
+   "slug": "north-haven-executive-desk",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Office & Home Office Furniture > Desks & Workstations > Computer Desks"
+  },
+  {
+   "slug": "orgain-usda-organic-kids-nutritional-protein-shake-vanilla-8-fl-oz-24-pack",
+   "furniture": false,
+   "breadcrumbs": "Health & Personal Care > Nutrition > Protein"
+  },
+  {
+   "slug": "parkside-bedroom-collection",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Bedroom Furniture > Bedroom Sets > King Bedroom Sets"
+  },
+  {
+   "slug": "pierson-nightstand",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Bedroom Furniture > Nightstands & Bedside Tables"
+  },
+  {
+   "slug": "point-reyes-3-piece-occasional-table-set",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Accent & Coffee Tables"
+  },
+  {
+   "slug": "pokmon-collectors-chest-plus-pencil-case",
+   "furniture": false,
+   "breadcrumbs": "Toys > Trading Cards"
+  },
+  {
+   "slug": "portuguese-cotton-flannel-3-piece-twin-sheet-set",
+   "furniture": false,
+   "breadcrumbs": "Home & Kitchen > Bedding > Bed Sheets"
+  },
+  {
+   "slug": "princess-cut-250-ctw-vs2-clarity-i-color-diamond-platinum-halo-wedding-set",
+   "furniture": false,
+   "breadcrumbs": "Jewelry & Watches > Rings > Bridal & Wedding Ring Sets"
+  },
+  {
+   "slug": "pur-sugar-free-gum-spearmint-9-pieces-12-count",
+   "furniture": false,
+   "breadcrumbs": "Grocery & Household Essentials > Candy > Gum & Mints"
+  },
+  {
+   "slug": "rapidcare-first-aid-kit-265-pieces",
+   "furniture": false,
+   "breadcrumbs": "Health & Personal Care > Home Health Care > First Aid > First Aid Kits"
+  },
+  {
+   "slug": "reveal-68-accent-console",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Console & Entryway Tables"
+  },
+  {
+   "slug": "rosco-26-swivel-barstool",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Kitchen & Dining Room Furniture > Bar Stools & Counter Stools"
+  },
+  {
+   "slug": "sacha-linen-fabric-upholstery-counter-stool",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Kitchen & Dining Room Furniture > Bar Stools & Counter Stools"
+  },
+  {
+   "slug": "samsung-32-viewfinity-s7-s70h-4k-uhd-hdr10-high-resolution-monitor",
+   "furniture": false,
+   "breadcrumbs": "Computers > Monitors > 4K Monitors"
+  },
+  {
+   "slug": "shed-rain-43-automatic-compact-umbrella-2-pack",
+   "furniture": false,
+   "breadcrumbs": "Clothing, Luggage & Handbags > Luggage > Umbrellas"
+  },
+  {
+   "slug": "silverwood-bedroom-collection",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Bedroom Furniture > Bedroom Sets > King Bedroom Sets"
+  },
+  {
+   "slug": "speaqua-barnacle-x-waterproof-speaker",
+   "furniture": false,
+   "breadcrumbs": "Electronics > Audio/Video > Bluetooth Speakers > Portable Bluetooth Speakers"
+  },
+  {
+   "slug": "suncast-modernist-8x7-dual-barn-door-storage-shed",
+   "furniture": false,
+   "breadcrumbs": "Patio, Lawn & Garden > Outdoor Storage Sheds"
+  },
+  {
+   "slug": "sunvilla-13ft-round-3-tier-cantilever-umbrella",
+   "furniture": false,
+   "breadcrumbs": "Patio, Lawn & Garden > Patio & Outdoor Furniture > Outdoor Patio Umbrellas & Sun Shade Sails"
+  },
+  {
+   "slug": "tea-forte-cherry-blossom-peach-blossom-loose-tea-bundle-with-fiore-sakura-teapot-steeping-cups",
+   "furniture": false,
+   "breadcrumbs": "Floral & Gift Baskets > Gift Baskets > Gift Baskets & Treats"
+  },
+  {
+   "slug": "teagan-6-piece-leather-modular-sectional-with-ottoman",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Sectional Sofas"
+  },
+  {
+   "slug": "thomasville-ella-convertible-sleeper-sofa",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Futons & Sleeper Sofas"
+  },
+  {
+   "slug": "thomasville-kayde-92-110-wood-dining-table",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Kitchen & Dining Room Furniture > Kitchen & Dining Room Tables"
+  },
+  {
+   "slug": "thomasville-lowell-corner-chair",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Accent & Living Room Chairs"
+  },
+  {
+   "slug": "thomasville-tisdale-modular-sectional-6-piece-beige-with-storage-ottoman",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Sectional Sofas"
+  },
+  {
+   "slug": "thomasville-walsen-sectional-with-storage-ottoman",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Sectional Sofas"
+  },
+  {
+   "slug": "trident-vibes-sugar-free-gum-spearmint-rush-14-pieces-9-count",
+   "furniture": false,
+   "breadcrumbs": "Grocery & Household Essentials > Candy > Gum & Mints"
+  },
+  {
+   "slug": "trinity-4-tier-wire-shelving-rack-48-x-24-x-72-nsf-black",
+   "furniture": false,
+   "breadcrumbs": "Home Improvement > Garage > Garage Storage & Organization > Storage Shelves"
+  },
+  {
+   "slug": "trivoli-upholstered-dining-chair-set-of-2",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Kitchen & Dining Room Furniture > Kitchen & Dining Chairs"
+  },
+  {
+   "slug": "true-innovations-office-task-chair",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Office & Home Office Furniture > Office & Desk Chairs > Computer Chairs"
+  },
+  {
+   "slug": "tuscan-3-piece-94-bookcase-wall-and-ladder",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Office & Home Office Furniture > Bookcases & Bookshelves"
+  },
+  {
+   "slug": "wakefield-queen-bedroom-collection",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Bedroom Furniture > Bedroom Sets > Queen Bedroom Sets"
+  },
+  {
+   "slug": "waveland-upholstered-king-bed-in-navy",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Bedroom Furniture > Beds & Bed Frames"
+  },
+  {
+   "slug": "west-park-leather-sofa",
+   "furniture": true,
+   "breadcrumbs": "Furniture > Living Room Furniture > Sofas & Couches"
+  },
+  {
+   "slug": "whisper-e-400-4-seat-off-road-recreational-golf-cart",
+   "furniture": false,
+   "breadcrumbs": "Sports & Fitness > Golf > Golf Bags & Carts"
+  }
+ ]
+}
