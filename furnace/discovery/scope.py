@@ -118,6 +118,7 @@ FURNITURE = KeywordScope.of(
         "pouf",
         "footstool",
         "bench",
+        "banquette",  # not a vocabulary type: Extract maps it to Bench
         "stool",
         "barstool",
         "futon",

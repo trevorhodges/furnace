@@ -164,3 +164,17 @@ def test_jina_error_is_reported_not_raised():
     assert r.outcome == Outcome.error
     assert "needs a key" in r.error
     assert r.attempts == 1  # 401 is not worth retrying
+
+
+def test_chrome_profiles_are_named_beside_the_default(tmp_path):
+    from furnace.config import Settings
+    from furnace.fetchers import chrome_profile, make_fetcher
+
+    settings = Settings(chrome_profile=tmp_path / "chrome-profile")
+    assert chrome_profile(settings) == tmp_path / "chrome-profile"
+    assert chrome_profile(settings, "westelm") == tmp_path / "chrome-profile-westelm"
+    with pytest.raises(ValueError):
+        chrome_profile(settings, "../elsewhere")
+    fetcher = make_fetcher("chrome", settings, {"profile": "westelm"})
+    assert fetcher.options["user_data_dir"] == str(tmp_path / "chrome-profile-westelm")
+    assert "profile" not in fetcher.options

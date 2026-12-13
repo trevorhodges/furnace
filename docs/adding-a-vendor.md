@@ -64,7 +64,7 @@ cheapest and simplest first:
 | `jina` | [Jina Reader](https://jina.ai/reader): a remote browser returns the rendered HTML | free without a key (about 20 requests a minute); `JINA_API_KEY` raises the limit | `engine`, `timeout`, `wait_for_selector`, `proxy` (country code), `retries` | client-rendered pages; sites that block home connections but not Jina |
 | `zyte` | [Zyte API](https://www.zyte.com/zyte-api/): a ban-avoiding proxy, optional browser rendering | billed per request | `mode` (`http` or `browser`), `geolocation` (country code), `actions`, `retries` | sites that block both of the above; country-specific pages |
 | `playwright` | headless Chromium on this machine | free | `headless`, `wait_for_selector`, `timeout_ms`, `settle_ms` | debugging; easy client-rendered sites |
-| `chrome` | real Chrome, visible window, Furnace's own persistent profile (`~/.furnace/chrome-profile`), automation not announced, one tab | free | as `playwright`, plus `challenge_wait_ms`, `ready_selector` | sites with strong bot checks (Costco's Kasada) |
+| `chrome` | real Chrome, visible window, Furnace's own persistent profile (`~/.furnace/chrome-profile`), automation not announced, one tab | free | as `playwright`, plus `challenge_wait_ms`, `ready_selector`, `profile` | sites with strong bot checks (Costco's Kasada, West Elm) |
 
 Notes:
 
@@ -74,6 +74,11 @@ Notes:
   up to `challenge_wait_ms` for the page to pass the check and load the real
   page, which it recognises by `ready_selector` (default: a JSON-LD
   `<script>`).
+- Chrome runs one process per profile, so give each `chrome` vendor after the
+  first its own: `options={"profile": "<vendor>"}` in `page_fetch` uses
+  `~/.furnace/chrome-profile-<vendor>`. Probe with the same `-o profile=<vendor>`
+  so the profile's cookies carry over to the main fetch. Costco uses the
+  default profile.
 - Tavily (the user has an account) is a search API, not a fetcher. It isn't
   used for scraping.
 - Results can differ by fetcher. Price and stock can depend on the location a

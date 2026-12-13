@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from typing import Any, Optional
 
 from furnace.config import Settings
@@ -33,18 +35,33 @@ def make_fetcher(
         from furnace.fetchers.playwright import PlaywrightFetcher
 
         # Real Chrome, a visible window, a persistent profile: looks like a person
+        options = dict(options or {})
         return PlaywrightFetcher(
             {
                 "channel": "chrome",
                 "headless": False,
-                "user_data_dir": str(settings.chrome_profile),
+                "user_data_dir": str(
+                    chrome_profile(settings, options.pop("profile", None))
+                ),
                 "challenge_wait_ms": 30000,
                 "settle_ms": 2000,
-                **(options or {}),
+                **options,
             },
             name="chrome",
         )
     raise ValueError(f"unknown fetcher {name!r}; choose from {', '.join(NAMES)}")
 
 
-__all__ = ["Fetcher", "NAMES", "make_fetcher"]
+def chrome_profile(settings: Settings, profile: Optional[str] = None) -> Path:
+    """The chrome fetcher's profile directory. A named profile sits beside the
+    default one (chrome-profile-<name>), so vendors fetched at the same time each
+    have their own: Chrome runs one process per profile."""
+    if not profile:
+        return settings.chrome_profile
+    if not re.fullmatch(r"[a-z0-9-]+", profile):
+        raise ValueError(f"chrome profile name {profile!r}: use a-z, 0-9 and -")
+    base = settings.chrome_profile
+    return base.with_name(f"{base.name}-{profile}")
+
+
+__all__ = ["Fetcher", "NAMES", "chrome_profile", "make_fetcher"]

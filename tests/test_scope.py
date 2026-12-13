@@ -111,6 +111,18 @@ def test_outdoor_furniture_is_in(slug):
     assert FURNITURE.decide(slug).in_scope, FURNITURE.decide(slug)
 
 
+@pytest.mark.parametrize(
+    "slug",
+    [
+        # West Elm lists ~50 banquettes (2026-12-12)
+        "build-your-own-mid-century-banquette",
+        "mp-anniina-channeled-u-shaped-dining-banquette",
+    ],
+)
+def test_furniture_beyond_the_vocabulary_is_in(slug):
+    assert FURNITURE.decide(slug).in_scope, FURNITURE.decide(slug)
+
+
 def test_a_longer_inclusion_covers_an_exclusion():
     scope = KeywordScope.of(include=["vanity", "sink vanity"], exclude=["sink"])
     assert scope.decide("single-sink-vanity").reason == "include:sink vanity"

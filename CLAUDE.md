@@ -31,6 +31,10 @@ Costco pages come through `--fetcher chrome` (its default): real Chrome in a
 visible window, with Furnace's own profile in `~/.furnace/chrome-profile`
 (`FURNACE_CHROME_PROFILE`), which keeps its cookies between runs. Costco's
 bot check (Kasada) answers Jina and plain requests with a 429 challenge page.
+West Elm pages come through `chrome` too, with its own profile
+(`-o profile=westelm`, `~/.furnace/chrome-profile-westelm`), so the two can run
+at once: Chrome allows one process per profile. Plain requests and Jina get a 403.
+Pottery Barn likewise: `chrome` with `-o profile=potterybarn`; plain requests get a 403.
 
 `--store local` (the default, `FURNACE_STORE`) writes bronze to `furnace/bronze/`
 with the catalog in `bronze/_catalog/<vendor>/` (commands for different vendors

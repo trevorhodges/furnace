@@ -1,0 +1,98 @@
+"""West Elm (www.westelm.com).
+
+Checked 2026-12-12:
+- A plain request from this machine gets a 403 "Restricted Access" page for
+  robots.txt and the site's pages, the block page of the CDN in front of the
+  site. Files under /netstorage/, the sitemaps included, come through plain HTTP.
+- robots.txt (read through Jina) allows product pages for every user agent.
+  It names netstorage/sitemaps/product-sitemap-index.xml, whose one child,
+  product-sitemap-1.xml.gz, lists ~15,700 products as
+  https://www.westelm.com/products/<slug>-<code>/. The other indexes list
+  categories, facets, stores and editorial pages.
+- The trailing code (h12159, d1338, mp162, 2126) is not a product id: unrelated
+  products share it (hyde-dining-chair-h12159, a Harris sectional and a Dennett
+  shelf all end in h12159). So the whole slug segment is the vendor key. A
+  renamed product will look like a new one.
+- ~1,800 URLs are single outlet units of a product listed elsewhere:
+  chip-dent-<slug>-<code>-<unit> and open-box-<slug>-<code>-<unit>. They stay in
+  the catalog, out of scope.
+- The canonical URL keeps the trailing slash, as the sitemap lists it, so a
+  fetch doesn't need a redirect.
+- Fetcher probe, 10 furniture pages: http 2 of 2 blocked (403), jina 4 of 4
+  blocked (403, stopped there), chrome 10 of 10 ok (0.7-1.3 MB, JSON-LD, real
+  titles). The first page in a fresh profile shows an email sign-up dialog over
+  the page; the content is all there.
+- Pages carry JSON-LD Product, or ProductGroup with hasVariant capped at 10
+  SKUs (each with price, stock and two images). All option values (fabric
+  swatches, sizes such as 33" / 39" depth) are in the HTML pickers, without
+  their SKUs or prices. Images come from assets.weimgs.com, which plain HTTP
+  downloads; -o.jpg in JSON-LD is 710 px, -z.jpg the same shot at 1000 px.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import timedelta
+from typing import Optional
+from urllib.parse import unquote, urlsplit
+
+from furnace.discovery.model import FetchPlan, ProductRef, RetryPolicy, SitemapSource
+from furnace.discovery.scope import FURNITURE
+from furnace.vendors.base import Vendor
+
+_HOSTS = {"www.westelm.com", "westelm.com"}
+_PRODUCT = re.compile(r"^/products/(?P<slug>[^/]+)/?$")
+# the trailing code, and an outlet unit's number after it
+_CODE = re.compile(r"-[a-z]{0,3}\d+(-\d+)?$")
+
+
+class WestElm(Vendor):
+    name = "westelm"
+    display_name = "West Elm"
+    sources = [
+        SitemapSource(
+            start="https://www.westelm.com/netstorage/sitemaps/product-sitemap-index.xml",
+            follow=r"/product-sitemap-\d+\.xml(\.gz)?$",
+        )
+    ]
+    discovery_fetch = FetchPlan(fetcher="http", delay_s=5.0, jitter=0.3)
+    # Plain HTTP and Jina get a 403 (2026-12-12); real Chrome got 10 of 10. Its
+    # own profile, so it can run beside Costco's. ~40 pages an hour, as Costco.
+    page_fetch = FetchPlan(
+        fetcher="chrome",
+        options={"profile": "westelm"},
+        concurrency=1,
+        delay_s=90.0,
+        jitter=0.5,
+        max_delay_s=300.0,
+        stop_after_failures=5,
+    )
+    retry = RetryPolicy(retry_after=timedelta(hours=6), max_failures=5)
+
+    scope_rules = FURNITURE.extend(
+        exclude=[
+            # single outlet units of products listed in their own right
+            "chip dent",
+            "open box",
+            "gift card",
+            "egift card",
+            "swatch",
+        ],
+    )
+
+    def product_ref(self, url: str) -> Optional[ProductRef]:
+        parts = urlsplit(url.strip())
+        if parts.scheme not in ("http", "https") or parts.netloc.lower() not in _HOSTS:
+            return None
+        match = _PRODUCT.match(parts.path)
+        if not match:
+            return None
+        slug = unquote(match["slug"]).lower()
+        slug = re.sub(r"[^a-z0-9]+", "-", slug).strip("-")
+        if not slug:
+            return None
+        return ProductRef(
+            url=f"https://www.westelm.com/products/{slug}/",
+            vendor_key=slug,
+            hint=_CODE.sub("", slug),
+        )
