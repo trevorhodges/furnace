@@ -5,8 +5,15 @@ from __future__ import annotations
 
 from furnace.vendors.base import Vendor
 from furnace.vendors.costco import Costco
+from furnace.vendors.potterybarn import PotteryBarn
 
-VENDORS: dict[str, type[Vendor]] = {cls.name: cls for cls in (Costco,)}
+VENDORS: dict[str, type[Vendor]] = {
+    cls.name: cls
+    for cls in (
+        Costco,
+        PotteryBarn,
+    )
+}
 
 
 def get_vendor(name: str) -> Vendor:

@@ -191,7 +191,8 @@ Register the class in `furnace/vendors/__init__.py` (`VENDORS`).
 
 **Scope:** the default `FURNITURE` rules (`furnace/discovery/scope.py`) match
 whole words in the hint against the vocabulary's furniture types, indoor and
-outdoor. Exclusions win. Add vendor-specific words with
+outdoor. Exclusions win, unless a longer inclusion covers them ("sink vanity"
+is in, "sink" out). Add vendor-specific words with
 `FURNITURE.extend(include=[...], exclude=[...])` only for things particular to
 the vendor (a brand that shares a name with furniture, gift cards). Words that
 help every vendor go in `FURNITURE` itself, with a test. If the slugs carry no

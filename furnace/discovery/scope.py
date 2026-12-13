@@ -3,6 +3,8 @@
 KeywordScope matches whole words and phrases, so "table" doesn't match
 "tablet" or "comfortable". Exclusions win over inclusions: "table-lamp" is out.
 Discover favours recall; Foundry's Extract confirms scope from the page itself.
+An exclusion inside a longer inclusion yields to it: "sink" is out, but
+"single-sink-vanity" matches "sink vanity" and is in.
 
 FURNITURE is the default for Furnish: furniture, indoor and outdoor, as the
 vocabulary's furniture types describe it (backend/furnish-common vocabulary.json; a test
@@ -54,7 +56,7 @@ class KeywordScope:
 
     def decide(self, text: str) -> ScopeDecision:
         found = words(text)
-        hit = _first_match(found, self.exclude)
+        hit = _first_match(found, self.exclude, ignore=_spans(found, self.include))
         if hit:
             return ScopeDecision(in_scope=False, reason=f"exclude:{hit}")
         hit = _first_match(found, self.include)
@@ -63,17 +65,34 @@ class KeywordScope:
         return ScopeDecision(in_scope=False, reason="no furniture word")
 
 
-def _first_match(found: list[str], phrases) -> str:
-    """The longest phrase that occurs in `found` as consecutive words."""
+def _spans(found: list[str], phrases) -> list[tuple[int, int]]:
+    """Where each phrase occurs in `found`: (start, end) word positions."""
+    return [
+        (i, i + len(phrase))
+        for phrase in phrases
+        for i in range(len(found) - len(phrase) + 1)
+        if tuple(found[i : i + len(phrase)]) == phrase
+    ]
+
+
+def _first_match(found: list[str], phrases, ignore=()) -> str:
+    """The longest phrase that occurs in `found` as consecutive words.
+
+    An occurrence inside a longer `ignore` span doesn't count: that is how an
+    inclusion such as "sink vanity" covers the exclusion "sink".
+    """
     best = ""
     for phrase in phrases:
         n = len(phrase)
         if n > len(found) or len(" ".join(phrase)) <= len(best):
             continue
         for i in range(len(found) - n + 1):
-            if tuple(found[i : i + n]) == phrase:
-                best = " ".join(phrase)
-                break
+            if tuple(found[i : i + n]) != phrase:
+                continue
+            if any(a <= i and i + n <= b and b - a > n for a, b in ignore):
+                continue
+            best = " ".join(phrase)
+            break
     return best
 
 
@@ -142,6 +161,11 @@ FURNITURE = KeywordScope.of(
         "entertainment center",
         "media console",
         "lateral file",
+        # kitchen and bath (not vocabulary types)
+        "kitchen island",
+        "vanity",
+        "sink vanity",  # covers the exclusion "sink"
+        "bath vanity",  # covers the exclusion "bath"
         # office
         "desk",
         "workstation",
@@ -176,6 +200,13 @@ FURNITURE = KeywordScope.of(
         "lighting",
         "chandelier",
         "vanity light",
+        "vanity mirror",
+        "vanity fixture",
+        "light vanity",  # 3-light vanity: a light fixture
+        "led bath vanity",
+        "vanity fair",  # a brand of paper napkins
+        "sconce",
+        "backsplash",
         "pendant light",
         "ceiling light",
         "floor light",

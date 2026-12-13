@@ -1,0 +1,106 @@
+"""Pottery Barn (www.potterybarn.com).
+
+Checked 2026-12-12:
+- Same platform as West Elm (both Williams-Sonoma). A plain request from this
+  machine gets a 403 "Restricted Access" page for robots.txt and the site's
+  pages; files under /netstorage/, the sitemaps included, come through plain
+  HTTP.
+- robots.txt (read through Jina) allows /products/ for every user agent. Its
+  rules for all agents cover account, checkout, quicklook and similar paths;
+  no product URL in the sitemap matches them. It names seven sitemap indexes;
+  only product-sitemap-index.xml lists products.
+- netstorage/sitemaps/product-sitemap-index.xml has one child,
+  product-sitemap-1.xml.gz, listing 17,128 products as
+  https://www.potterybarn.com/products/<slug>/, all on www, all with a
+  trailing slash, no duplicates.
+- Slugs carry no product id (thea-upholstered-dining-chair-mp, tyler-roll-arm-
+  upholstered-recliner), so the whole slug is the vendor key. A renamed product
+  will look like a new one. 2,708 slugs end in -mp (meaning unconfirmed;
+  only one also exists without it). It is dropped from the hint, kept in the
+  key and URL.
+- 3,860 URLs are single outlet units of a product listed elsewhere:
+  open-box-<slug>-<unit>. They stay in the catalog, out of scope.
+- The canonical URL keeps the trailing slash, as the sitemap lists it, and the
+  slug's hyphens as listed: 16 slugs have doubled or trailing ones
+  (radley--flatweave-rug), and collapsing them may not name a page.
+- 5,252 of 17,128 products in scope, bath vanities and kitchen islands
+  (~180) included.
+- Fetcher probe, 10 furniture pages: http 2 of 2 blocked (403 "Restricted
+  Access"); jina not tried (it got a 403 at West Elm, same CDN); chrome 10 of
+  10 ok (0.7-1.3 MB, real titles). 9 carry JSON-LD Product with a price; the
+  tenth (lakewood-rope-swivel-outdoor-dining-chair) is a real page with its
+  name and breadcrumbs but no Product JSON-LD and no add-to-cart, apparently
+  unavailable. Images come from assets.pbimgs.com.
+- Paced as West Elm (~40 pages an hour): both sit behind the same
+  Williams-Sonoma CDN and are fetched from the same machine.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import timedelta
+from typing import Optional
+from urllib.parse import unquote, urlsplit
+
+from furnace.discovery.model import FetchPlan, ProductRef, RetryPolicy, SitemapSource
+from furnace.discovery.scope import FURNITURE
+from furnace.vendors.base import Vendor
+
+_HOSTS = {"www.potterybarn.com", "potterybarn.com"}
+_PRODUCT = re.compile(r"^/products/(?P<slug>[^/]+)/?$")
+# the multi-SKU marker, and an outlet unit's number
+_SUFFIX = re.compile(r"-(mp|\d{5,})$")
+
+
+class PotteryBarn(Vendor):
+    name = "potterybarn"
+    display_name = "Pottery Barn"
+    sources = [
+        SitemapSource(
+            start="https://www.potterybarn.com/netstorage/sitemaps/product-sitemap-index.xml",
+            follow=r"/product-sitemap-\d+\.xml(\.gz)?$",
+        )
+    ]
+    discovery_fetch = FetchPlan(fetcher="http", delay_s=5.0, jitter=0.3)
+    # Plain HTTP gets a 403 (2026-12-12); real Chrome got 10 of 10. Its own
+    # profile, so it can run beside Costco's and West Elm's. ~40 pages an hour.
+    page_fetch = FetchPlan(
+        fetcher="chrome",
+        options={"profile": "potterybarn"},
+        concurrency=1,
+        delay_s=90.0,
+        jitter=0.5,
+        max_delay_s=300.0,
+        stop_after_failures=5,
+    )
+    retry = RetryPolicy(retry_after=timedelta(hours=6), max_failures=5)
+
+    scope_rules = FURNITURE.extend(
+        exclude=[
+            # single outlet units of products listed in their own right
+            "open box",
+            "gift card",
+            "egift card",
+            "swatch",
+        ],
+    )
+
+    def product_ref(self, url: str) -> Optional[ProductRef]:
+        parts = urlsplit(url.strip())
+        if parts.scheme not in ("http", "https") or parts.netloc.lower() not in _HOSTS:
+            return None
+        match = _PRODUCT.match(parts.path)
+        if not match:
+            return None
+        # Hyphens stay as listed: some slugs have doubled or trailing ones
+        # (radley--flatweave-rug, baffle-box-featherbed-), and the sitemap's
+        # form is the page's address.
+        slug = re.sub(r"[^a-z0-9-]+", "", unquote(match["slug"]).lower())
+        words = re.sub(r"-+", "-", slug).strip("-")
+        if not words:
+            return None
+        return ProductRef(
+            url=f"https://www.potterybarn.com/products/{slug}/",
+            vendor_key=slug,
+            hint=_SUFFIX.sub("", words),
+        )

@@ -109,3 +109,34 @@ def test_every_vocabulary_furniture_type_is_in_scope():
 )
 def test_outdoor_furniture_is_in(slug):
     assert FURNITURE.decide(slug).in_scope, FURNITURE.decide(slug)
+
+
+def test_a_longer_inclusion_covers_an_exclusion():
+    scope = KeywordScope.of(include=["vanity", "sink vanity"], exclude=["sink"])
+    assert scope.decide("single-sink-vanity").reason == "include:sink vanity"
+    assert scope.decide("kitchen-sink").reason == "exclude:sink"
+    # covered in one place doesn't cover it everywhere
+    assert scope.decide("sink-vanity-with-sink-faucet").reason == "exclude:sink"
+
+
+@pytest.mark.parametrize(
+    "slug,in_scope",
+    [
+        # Pottery Barn lists ~120 vanities and ~6 kitchen islands (2026-12-12)
+        ("moro-single-sink-vanity-24-mp", True),
+        ("wilbur-72-double-bath-vanity-mp", True),
+        ("anton-double-bathroom-vanity-68-78-b4129", True),
+        ("toulouse-vanity-desk", True),
+        ("reed-kitchen-island", True),
+        ("russo-vanity-mirror-mp", False),
+        ("marble-vanity-backsplash-mp", False),
+        ("emma-3-light-vanity-fixture-by-artika", False),
+        ("ove-bennett-4-light-vanity", False),
+        ("housemark-liam-3-light-led-bath-vanity", False),
+        ("vanity-fair-everyday-napkin-2-ply-110-count-6-pack", False),
+        ("vintage-islands-tropical-floral-pillow", False),
+        ("kohler-kitchen-sink", False),
+    ],
+)
+def test_vanities_and_kitchen_islands(slug, in_scope):
+    assert FURNITURE.decide(slug).in_scope is in_scope, FURNITURE.decide(slug)
