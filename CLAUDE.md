@@ -59,12 +59,9 @@ Generic code knows nothing about any vendor; each vendor is one module.
 
 ## Adding a vendor
 
-1. Subclass `Vendor` in `furnace/vendors/<vendor>.py` and list it in
-   `furnace/vendors/__init__.py`: sitemap sources (with a `follow` pattern for
-   the product sitemaps), `product_ref()` and any scope words of its own.
-2. Test `product_ref()` on its real URL forms (see `tests/test_costco.py`).
-3. `make discover VENDOR=<vendor>`, check `make status`, then fetch a few with
-   `make fetch-due LIMIT=5` and try other fetchers if pages are blocked.
+Follow [docs/adding-a-vendor.md](docs/adding-a-vendor.md): probing a site,
+choosing a fetcher, handling blocks, writing and testing the adapter, pacing,
+Discover, and running the fetch.
 
 ## Rules
 
