@@ -17,7 +17,7 @@ from collections import Counter
 from pathlib import Path
 
 from furnace.bronze import BronzeStore, FilesystemBackend, S3Backend
-from furnace.catalog import Catalog, FileCatalog, MongoCatalog
+from furnace.catalog import Catalog, CatalogBusy, FileCatalog, MongoCatalog
 from furnace.config import Settings
 from furnace.discovery.model import UrlStatus
 from furnace.discovery.run import run_discover
@@ -117,7 +117,12 @@ def main(argv=None) -> int:
     vendor = get_vendor(args.vendor)
     store, catalog = open_stores(settings)
     try:
+        if args.command in ("discover", "fetch"):
+            catalog.reserve(vendor.name)  # before any request goes out
         return COMMANDS[args.command](args, settings, vendor, store, catalog)
+    except CatalogBusy as e:
+        print(f"furnace: {e}", file=sys.stderr)
+        return 2
     finally:
         catalog.close()
 

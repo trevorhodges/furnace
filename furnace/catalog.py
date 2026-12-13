@@ -10,6 +10,7 @@ store) and MongoCatalog (the `ingest` database) only store and load:
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import threading
@@ -25,6 +26,7 @@ from furnace.discovery.model import (
     UrlEntry,
     UrlStatus,
 )
+from furnace.keys import check_vendor
 from furnace.records import FetchRecord, Kind, Outcome
 
 
@@ -53,7 +55,7 @@ class Catalog(ABC):
     def _load(self, vendor: str) -> dict[str, UrlEntry]: ...
 
     @abstractmethod
-    def _by_url_key(self, url_key: str) -> Optional[UrlEntry]: ...
+    def _by_url_key(self, vendor: str, url_key: str) -> Optional[UrlEntry]: ...
 
     @abstractmethod
     def _put(self, entries: Iterable[UrlEntry]) -> None: ...
@@ -70,6 +72,10 @@ class Catalog(ABC):
     @abstractmethod
     def runs(self, vendor: Optional[str] = None) -> Iterator[DiscoveryRun]: ...
 
+    def reserve(self, vendor: str) -> None:  # noqa: B027 - optional hook
+        """Claim the right to write this vendor's entries before doing any work;
+        raises CatalogBusy if another process has it."""
+
     def close(self) -> None:  # noqa: B027 - optional hook
         pass
 
@@ -85,7 +91,7 @@ class Catalog(ABC):
             self._append_fetch(record)
             if record.kind != Kind.page:
                 return
-            entry = self._by_url_key(record.url_key) or UrlEntry(
+            entry = self._by_url_key(record.vendor, record.url_key) or UrlEntry(
                 id=UrlEntry.make_id(record.vendor, None, record.url_key),
                 vendor=record.vendor,
                 url=record.url,
@@ -222,12 +228,32 @@ def _apply_fetch(entry: UrlEntry, record: FetchRecord) -> None:
         entry.failures += 1
 
 
+class CatalogBusy(RuntimeError):
+    """Another process is writing this vendor's catalog."""
+
+
+class _VendorFiles:
+    """One vendor's catalog files, loaded on first use."""
+
+    def __init__(self, dir: Path):
+        self.dir = dir
+        self.entries: dict[str, UrlEntry] = {}
+        self.fetch_lines = 0
+        self.unsaved = 0
+        self.lock_file = None  # held from the first write until close
+
+
 class FileCatalog(Catalog):
-    """JSON files in <root>/_catalog: urls.json (entries, rewritten now and then)
-    and the append-only fetches.jsonl and discoveries.jsonl. urls.json records
-    how many fetch lines it includes; on open, later lines are replayed, so a
-    crash between saves loses nothing. Opening never writes, so status and urls
-    can run while a fetch does; run one writing command at a time."""
+    """JSON files, one directory per vendor: <root>/_catalog/<vendor>/ holds
+    urls.json (entries, rewritten now and then) and the append-only
+    fetches.jsonl and discoveries.jsonl. urls.json records how many fetch lines
+    it includes; on open, later lines are replayed, so a crash between saves
+    loses nothing.
+
+    Commands for different vendors can run at once. Writing to a vendor takes
+    its lock (`.lock`, held until close), so a second writer for the same
+    vendor fails with CatalogBusy instead of overwriting the first one's work.
+    Reading never locks or writes: status and urls run alongside anything."""
 
     SAVE_EVERY = 100
 
@@ -235,27 +261,57 @@ class FileCatalog(Catalog):
         super().__init__()
         self.dir = Path(root) / "_catalog"
         self.dir.mkdir(parents=True, exist_ok=True)
-        self._entries: dict[str, UrlEntry] = {}
-        self._fetch_lines = 0
-        self._unsaved = 0
-        self._open()
+        self._vendors: dict[str, _VendorFiles] = {}
+        _migrate_shared_files(self.dir)
 
-    @property
-    def _urls_path(self) -> Path:
-        return self.dir / "urls.json"
+    # -- per-vendor state
 
-    def _open(self) -> None:
-        applied = 0
-        if self._urls_path.exists():
-            data = json.loads(self._urls_path.read_text())
-            if isinstance(data, dict) and "entries" in data:  # current format
-                self._entries = {
+    def _files(self, vendor: str) -> _VendorFiles:
+        files = self._vendors.get(vendor)
+        if files is None:
+            files = _VendorFiles(self.dir / check_vendor(vendor))
+            self._open(files)
+            self._vendors[vendor] = files
+        return files
+
+    def _writable(self, vendor: str) -> _VendorFiles:
+        files = self._files(vendor)
+        if files.lock_file is None:
+            files.dir.mkdir(parents=True, exist_ok=True)
+            handle = open(files.dir / ".lock", "a+")
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                handle.seek(0)
+                holder = handle.read().strip() or "another process"
+                handle.close()
+                raise CatalogBusy(
+                    f"{vendor}'s catalog is being written by {holder}; "
+                    "wait for it to finish (other vendors are free)"
+                ) from None
+            handle.seek(0)
+            handle.truncate()
+            handle.write(f"pid {os.getpid()}\n")
+            handle.flush()
+            files.lock_file = handle
+            # Another process may have written since we loaded: load again
+            # now that nobody else can
+            self._open(files)
+        return files
+
+    def _open(self, files: _VendorFiles) -> None:
+        files.entries, applied = {}, 0
+        urls = files.dir / "urls.json"
+        if urls.exists():
+            data = json.loads(urls.read_text())
+            if isinstance(data, dict) and "entries" in data:
+                files.entries = {
                     e["id"]: UrlEntry.model_validate(e) for e in data["entries"]
                 }
                 applied = int(data.get("fetch_lines", 0))
-        lines = self._read_lines("fetches.jsonl")
-        self._fetch_lines = len(lines)
-        index = {e.url_key: e for e in self._entries.values()}
+        lines = _read_lines(files.dir / "fetches.jsonl")
+        files.fetch_lines = len(lines)
+        index = {e.url_key: e for e in files.entries.values()}
         for line in lines[applied:]:  # replay what urls.json doesn't include yet
             record = FetchRecord.model_validate_json(line)
             if record.kind != Kind.page:
@@ -268,81 +324,163 @@ class FileCatalog(Catalog):
                     url=record.url,
                     url_key=record.url_key,
                 )
-                self._entries[entry.id] = entry
+                files.entries[entry.id] = entry
                 index[entry.url_key] = entry
             _apply_fetch(entry, record)
+        files.unsaved = 0
         # Replayed state is saved with the next real change, never just by opening
 
-    def _read_lines(self, name: str) -> list[str]:
-        path = self.dir / name
-        if not path.exists():
-            return []
-        return [line for line in path.read_text().splitlines() if line.strip()]
-
-    def _save(self) -> None:
+    def _save(self, files: _VendorFiles) -> None:
         data = {
-            "fetch_lines": self._fetch_lines,
+            "fetch_lines": files.fetch_lines,
             "entries": [
                 e.model_dump(mode="json")
-                for e in sorted(self._entries.values(), key=lambda e: e.id)
+                for e in sorted(files.entries.values(), key=lambda e: e.id)
             ],
         }
-        tmp = self._urls_path.with_suffix(f".{os.getpid()}.tmp")
+        urls = files.dir / "urls.json"
+        tmp = urls.with_suffix(f".{os.getpid()}.tmp")
         tmp.write_text(json.dumps(data, indent=0, sort_keys=True))
-        tmp.replace(self._urls_path)
-        self._unsaved = 0
+        tmp.replace(urls)
+        files.unsaved = 0
+
+    def reserve(self, vendor: str) -> None:
+        with self._lock:
+            self._writable(vendor)
+
+    # -- Catalog primitives
 
     def _load(self, vendor: str) -> dict[str, UrlEntry]:
         return {
-            k: e.model_copy(deep=True)
-            for k, e in self._entries.items()
-            if e.vendor == vendor
+            k: e.model_copy(deep=True) for k, e in self._files(vendor).entries.items()
         }
 
-    def _by_url_key(self, url_key: str) -> Optional[UrlEntry]:
-        for e in self._entries.values():
+    def _by_url_key(self, vendor: str, url_key: str) -> Optional[UrlEntry]:
+        for e in self._files(vendor).entries.values():
             if e.url_key == url_key:
                 return e.model_copy(deep=True)
         return None
 
     def _put(self, entries: Iterable[UrlEntry]) -> None:
         for e in entries:
-            self._entries[e.id] = e.model_copy(deep=True)
-            self._unsaved += 1
-        if self._unsaved >= self.SAVE_EVERY:
-            self._save()
+            files = self._writable(e.vendor)
+            files.entries[e.id] = e.model_copy(deep=True)
+            files.unsaved += 1
+            if files.unsaved >= self.SAVE_EVERY:
+                self._save(files)
 
     def _delete(self, ids: list[str]) -> None:
-        for i in ids:
-            self._entries.pop(i, None)
-        self._save()
+        for vendor in {i.split(":", 1)[0] for i in ids}:
+            files = self._writable(vendor)
+            for i in ids:
+                files.entries.pop(i, None)
+            self._save(files)
 
     def _append_fetch(self, record: FetchRecord) -> None:
-        with open(self.dir / "fetches.jsonl", "a") as f:
+        files = self._writable(record.vendor)
+        with open(files.dir / "fetches.jsonl", "a") as f:
             f.write(record.model_dump_json() + "\n")
-        self._fetch_lines += 1
+        files.fetch_lines += 1
 
     def _append_run(self, run: DiscoveryRun) -> None:
-        with open(self.dir / "discoveries.jsonl", "a") as f:
+        files = self._writable(run.vendor)
+        with open(files.dir / "discoveries.jsonl", "a") as f:
             f.write(run.model_dump_json() + "\n")
-        self._save()
+        self._save(files)
+
+    def _vendor_dirs(self, vendor: Optional[str]) -> list[Path]:
+        if vendor is not None:
+            return [self.dir / check_vendor(vendor)]
+        return sorted(p for p in self.dir.iterdir() if p.is_dir())
 
     def fetches(self, vendor: Optional[str] = None) -> Iterator[FetchRecord]:
-        for line in self._read_lines("fetches.jsonl"):
-            record = FetchRecord.model_validate_json(line)
-            if vendor is None or record.vendor == vendor:
-                yield record
+        for d in self._vendor_dirs(vendor):
+            for line in _read_lines(d / "fetches.jsonl"):
+                yield FetchRecord.model_validate_json(line)
 
     def runs(self, vendor: Optional[str] = None) -> Iterator[DiscoveryRun]:
-        for line in self._read_lines("discoveries.jsonl"):
-            run = DiscoveryRun.model_validate_json(line)
-            if vendor is None or run.vendor == vendor:
-                yield run
+        for d in self._vendor_dirs(vendor):
+            for line in _read_lines(d / "discoveries.jsonl"):
+                yield DiscoveryRun.model_validate_json(line)
 
     def close(self) -> None:
         with self._lock:
-            if self._unsaved:
-                self._save()
+            for files in self._vendors.values():
+                if files.lock_file is not None:
+                    if files.unsaved:
+                        self._save(files)
+                    files.lock_file.close()  # releases the lock
+                    files.lock_file = None
+
+
+def _read_lines(path: Path) -> list[str]:
+    if not path.exists():
+        return []
+    return [line for line in path.read_text().splitlines() if line.strip()]
+
+
+def _vendor_of(line: str) -> str:
+    return json.loads(line)["vendor"]
+
+
+def _migrate_shared_files(catalog_dir: Path) -> None:
+    """Split the old shared catalog (_catalog/urls.json, fetches.jsonl,
+    discoveries.jsonl) into per-vendor directories, once. The old files are
+    kept as *.premigration. Stop every running furnace command first: one
+    still using the old files would write them again."""
+    shared = [
+        catalog_dir / n for n in ("urls.json", "fetches.jsonl", "discoveries.jsonl")
+    ]
+    if not any(p.exists() for p in shared):
+        return
+    with open(catalog_dir / ".migrate.lock", "a") as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX)
+        if not any(p.exists() for p in shared):
+            return  # another process just did it
+        urls_path, fetches_path, runs_path = shared
+        entries: list[dict] = []
+        applied = 0
+        if urls_path.exists():
+            data = json.loads(urls_path.read_text())
+            if isinstance(data, dict) and "entries" in data:
+                entries, applied = data["entries"], int(data.get("fetch_lines", 0))
+        lines = _read_lines(fetches_path)
+        by_vendor: dict[str, dict] = {}
+
+        def slot(vendor: str) -> dict:
+            return by_vendor.setdefault(
+                vendor, {"entries": [], "fetches": [], "applied": 0, "runs": []}
+            )
+
+        for e in entries:
+            slot(e["vendor"])["entries"].append(e)
+        for i, line in enumerate(lines):
+            s = slot(_vendor_of(line))
+            s["fetches"].append(line)
+            if i < applied:
+                s["applied"] += 1
+        for line in _read_lines(runs_path):
+            slot(_vendor_of(line))["runs"].append(line)
+
+        for vendor, s in by_vendor.items():
+            d = catalog_dir / check_vendor(vendor)
+            if (d / "urls.json").exists() or (d / "fetches.jsonl").exists():
+                raise RuntimeError(
+                    f"can't migrate the shared catalog: {d} already has files"
+                )
+            d.mkdir(parents=True, exist_ok=True)
+            for name, rows in (
+                ("fetches.jsonl", s["fetches"]),
+                ("discoveries.jsonl", s["runs"]),
+            ):
+                if rows:
+                    (d / name).write_text("\n".join(rows) + "\n")
+            if s["entries"]:
+                doc = {"fetch_lines": s["applied"], "entries": s["entries"]}
+                (d / "urls.json").write_text(json.dumps(doc, indent=0, sort_keys=True))
+        for p in shared:
+            if p.exists():
+                p.rename(p.with_name(p.name + ".premigration"))
 
 
 class MongoCatalog(Catalog):
@@ -370,8 +508,8 @@ class MongoCatalog(Catalog):
             for d in self.urls.find({"vendor": vendor}, {"_id": 0})
         }
 
-    def _by_url_key(self, url_key: str) -> Optional[UrlEntry]:
-        doc = self.urls.find_one({"url_key": url_key}, {"_id": 0})
+    def _by_url_key(self, vendor: str, url_key: str) -> Optional[UrlEntry]:
+        doc = self.urls.find_one({"vendor": vendor, "url_key": url_key}, {"_id": 0})
         return UrlEntry.model_validate(doc) if doc else None
 
     def _put(self, entries: Iterable[UrlEntry]) -> None:

@@ -33,7 +33,8 @@ visible window, with Furnace's own profile in `~/.furnace/chrome-profile`
 bot check (Kasada) answers Jina and plain requests with a 429 challenge page.
 
 `--store local` (the default, `FURNACE_STORE`) writes bronze to `furnace/bronze/`
-with the catalog in `bronze/_catalog/`; `--store s3` writes to the `bronze`
+with the catalog in `bronze/_catalog/<vendor>/` (commands for different vendors
+can run at once; a second writer for the same vendor is refused); `--store s3` writes to the `bronze`
 bucket on Concierge's MinIO and the catalog to MongoDB's `ingest` database.
 Settings: `furnace/config.py`.
 

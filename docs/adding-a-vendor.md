@@ -146,6 +146,7 @@ product URL forms and the vendor key, how pages render, which fetcher works
 and what blocked the others.
 """
 
+
 class Acme(Vendor):
     name = "acme"
     display_name = "Acme Furniture"
@@ -156,12 +157,16 @@ class Acme(Vendor):
         )
     ]
     discovery_fetch = FetchPlan(fetcher="http", delay_s=5.0, jitter=0.3)
-    page_fetch = FetchPlan(          # set from step 4's probe results
-        fetcher="http", concurrency=1, delay_s=60.0, jitter=0.5,
-        max_delay_s=300.0, stop_after_failures=5,
+    page_fetch = FetchPlan(  # set from step 4's probe results
+        fetcher="http",
+        concurrency=1,
+        delay_s=60.0,
+        jitter=0.5,
+        max_delay_s=300.0,
+        stop_after_failures=5,
     )
     retry = RetryPolicy(retry_after=timedelta(hours=6), max_failures=5)
-    scope_rules = FURNITURE.extend(exclude=[...])   # only if needed
+    scope_rules = FURNITURE.extend(exclude=[...])  # only if needed
 
     def product_ref(self, url: str) -> Optional[ProductRef]:
         """The product a URL points to, or None if it isn't a product page."""
@@ -228,15 +233,21 @@ your scratch directory (not committed: Furnace doesn't parse pages):
 
 ```python
 import gzip, json
-rows = [json.loads(l) for l in open("bronze/_catalog/fetches.jsonl")]
+
+rows = [json.loads(l) for l in open("bronze/_catalog/acme/fetches.jsonl")]
 for r in rows[-40:]:
     if r["kind"] != "page" or not r["object_key"]:
         continue
     html = gzip.decompress(open("bronze/" + r["object_key"], "rb").read())
-    print(r["fetcher"], r["outcome"], r["http_status"], f"{len(html)//1000} KB",
-          "jsonld" if b"application/ld+json" in html else "-",
-          "crumbs" if b"BreadcrumbList" in html else "-",
-          r["url"][-50:])
+    print(
+        r["fetcher"],
+        r["outcome"],
+        r["http_status"],
+        f"{len(html) // 1000} KB",
+        "jsonld" if b"application/ld+json" in html else "-",
+        "crumbs" if b"BreadcrumbList" in html else "-",
+        r["url"][-50:],
+    )
 ```
 
 A good page is large (real product pages run to hundreds of KB), has JSON-LD
@@ -365,9 +376,10 @@ furnace/bronze/
   pages/<vendor>/<url_key>/<stamp>.<fetcher>.html.gz   product page, as received
   pages/<vendor>/<url_key>/<stamp>.<fetcher>.json      its fetch record
   sitemaps/<vendor>/<url_key>/<stamp>.<fetcher>.xml.gz robots.txt and sitemaps
-  _catalog/urls.json          one entry per product URL (scope, first/last seen, last fetch)
-  _catalog/fetches.jsonl      every fetch attempt, one JSON line each
-  _catalog/discoveries.jsonl  every Discover run and its counts
+  _catalog/<vendor>/urls.json          one entry per product URL (scope, first/last seen, last fetch)
+  _catalog/<vendor>/fetches.jsonl      every fetch attempt, one JSON line each
+  _catalog/<vendor>/discoveries.jsonl  every Discover run and its counts
+  _catalog/<vendor>/.lock              held by the command writing this vendor
   _logs/                      fetch logs (by convention)
 ```
 
@@ -384,6 +396,8 @@ if the user asks.
   Backlog: ING-032.
 - Discover reads sitemaps only. A site without product sitemaps needs
   listing-page discovery, which isn't built.
-- One writing command at a time per store: don't run two `fetch` or `discover`
-  commands against the local store at once. `status` and `urls` are safe
-  alongside.
+- One writing command at a time **per vendor**. Commands for different
+  vendors run side by side (each vendor has its own catalog files). A second
+  `fetch` or `discover` for a vendor that is already being written stops at
+  once with "<vendor>'s catalog is being written by pid N", before any
+  request. `status` and `urls` are always safe.

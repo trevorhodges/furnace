@@ -103,6 +103,7 @@ def discover(tmp_path, pages, vendor=None):
         catalog,
         sleep=lambda s: None,
     )
+    catalog.close()  # as the CLI does; entries stay readable
     return run, catalog, fetcher
 
 
