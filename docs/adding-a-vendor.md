@@ -62,12 +62,18 @@ cheapest and simplest first:
 |---------|-----------|------|--------------------------|----------|
 | `http` | plain HTTP GET (httpx), browser User-Agent, follows redirects | free | `user_agent` | robots.txt and sitemaps; sites without bot protection |
 | `jina` | [Jina Reader](https://jina.ai/reader): a remote browser returns the rendered HTML | free without a key (about 20 requests a minute); `JINA_API_KEY` raises the limit | `engine`, `timeout`, `wait_for_selector`, `proxy` (country code), `retries` | client-rendered pages; sites that block home connections but not Jina |
-| `zyte` | [Zyte API](https://www.zyte.com/zyte-api/): a ban-avoiding proxy, optional browser rendering | billed per request | `mode` (`http` or `browser`), `geolocation` (country code), `actions`, `retries` | sites that block both of the above; country-specific pages |
+| `zyte` | [Zyte API](https://www.zyte.com/zyte-api/): a ban-avoiding proxy over rotating IPs, optional browser rendering in Zyte's cloud | billed per successful request, by a difficulty tier Zyte sets per site (browser ~$1-16 per 1,000) | `mode` (`http` or `browser`), `geolocation` (country code), `actions`, `retries` | **the default for blocked sites**: headless, runs many at once, fast (West Elm, Pottery Barn). Weak on Costco's Kasada |
 | `playwright` | headless Chromium on this machine | free | `headless`, `wait_for_selector`, `timeout_ms`, `settle_ms` | debugging; easy client-rendered sites |
 | `chrome` | real Chrome, visible window, Furnace's own persistent profile (`~/.furnace/chrome-profile`), automation not announced, one tab | free | as `playwright`, plus `challenge_wait_ms`, `ready_selector`, `profile` | sites with strong bot checks (Costco's Kasada, West Elm) |
 
 Notes:
 
+- **Prefer `zyte` over `chrome` when it passes the probe.** The user wants
+  fetching that runs headless (on a server, not only this laptop) and at
+  volume. Zyte in browser mode does both: West Elm and Pottery Barn at 8 at a
+  time, about 700 pages an hour, against ~20 an hour for `chrome`. Use
+  `mode=browser` when the product data is added by JavaScript: Zyte's `http`
+  mode returned West Elm pages with breadcrumbs but no Product JSON-LD.
 - `chrome` needs a desktop session. It opens a window on the user's screen and
   runs only while the Mac is awake. It is the most reliable fetcher, and the
   slowest to run unattended. When the first response is a 403 or 429, it waits
@@ -97,8 +103,10 @@ Notes:
 | no response, other statuses, an empty body | `error` |
 
 **A 200 is not proof you got the page.** Bot checks often answer 200 with a
-challenge page, and Furnace records that as `ok`. So during probing, open the
-stored pages and check them (below). Signs of a challenge or block page:
+challenge page, and a browser can return a half-rendered page. Give the vendor a
+`page_complete(body)` check (below); a 200 that fails it is recorded as
+`blocked` ("incomplete page"), stores no object, and is retried. Still open the
+stored pages while probing. Signs of a challenge or block page:
 
 | Protection | What its block looks like |
 |------------|---------------------------|
@@ -170,12 +178,23 @@ class Acme(Vendor):
         max_delay_s=300.0,
         stop_after_failures=5,
     )
+    page_fallbacks = ()  # plans to carry on with if page_fetch gives up
     retry = RetryPolicy(retry_after=timedelta(hours=6), max_failures=5)
     scope_rules = FURNITURE.extend(exclude=[...])  # only if needed
+
+    def page_complete(self, body: bytes) -> bool:
+        # a marker every real product page has and a block page lacks
+        return has_product_json_ld(body)
 
     def product_ref(self, url: str) -> Optional[ProductRef]:
         """The product a URL points to, or None if it isn't a product page."""
 ```
+
+`page_complete` names a marker, never parses: `has_product_json_ld` (a JSON-LD
+block of `@type` Product or ProductGroup) fits most retailers. Check it holds
+for the stored good pages before relying on it (Costco: 1,194 of 1,194; West
+Elm and Pottery Barn: all but 3 of 676, which are unavailable products, and
+get retried and left failing).
 
 `product_ref` is the heart of the adapter:
 
@@ -228,9 +247,9 @@ each fetcher in turn, starting with the cheapest:
 ```bash
 .venv/bin/python -m furnace fetch --vendor acme --fetcher http  --urls-file /tmp/acme-10.txt --delay 20
 .venv/bin/python -m furnace fetch --vendor acme --fetcher jina  --urls-file /tmp/acme-10.txt --delay 20
+.venv/bin/python -m furnace fetch --vendor acme --fetcher zyte  --urls-file /tmp/acme-10.txt -o mode=browser --delay 2
+# chrome only if zyte fails: it needs this Mac's screen and runs ~20 an hour
 .venv/bin/python -m furnace fetch --vendor acme --fetcher chrome --urls-file /tmp/acme-10.txt --delay 45
-# zyte last, and only if the others fail: it bills per request
-.venv/bin/python -m furnace fetch --vendor acme --fetcher zyte  --urls-file /tmp/acme-10.txt -o mode=browser --delay 20
 ```
 
 Each command prints one line per URL (`ok 200 jina <url>`) and a total. Then
@@ -259,7 +278,8 @@ for r in rows[-40:]:
 A good page is large (real product pages run to hundreds of KB), has JSON-LD
 or the price in its HTML, and is the same size class as its neighbours.
 
-Choose the **cheapest fetcher that gets complete pages for at least 9 of 10**,
+Choose the **cheapest headless fetcher that gets complete pages for at least
+9 of 10** (http, jina, then zyte; `chrome` goes in `page_fallbacks`),
 and set it in `page_fetch`. Then tune its options:
 
 - Client-rendered pages through jina or playwright need `wait_for_selector`.
@@ -301,9 +321,20 @@ Pace product pages by the site's size and how touchy it was during probing:
 | big retailer, no trouble in probing | 45-60 | 60-80 an hour |
 | small independent shop | 120 or more | 30 or fewer an hour |
 
-Always `concurrency=1`, `stop_after_failures=5`, `max_delay_s=300`.
-Each failure in a row doubles the pause, and five in a row stop the run. The
-pages it didn't reach stay due. Failed pages wait `retry_after` (6 hours),
+For `chrome` and `http` from this machine: always `concurrency=1`,
+`stop_after_failures=5`, `max_delay_s=300`, and `give_up_above=0.5`,
+`give_up_window=8` (a site that blocks every other page never makes five
+failures in a row). Each failure in a row doubles the pause, and five in a row
+stop the run. The pages it didn't reach stay due.
+
+For `zyte`, which spreads requests over its own IPs, copy West Elm's plan:
+`concurrency=8`, `delay_s=1`, `attempts=3` (a failed page is retried after a
+3-15 s backoff; bans aren't billed), `give_up_above=0.25`,
+`give_up_window=20`. Put the `chrome` plan in `page_fallbacks`: when more than
+a quarter of 20 pages fail all three tries, the run moves the pages left (and
+the ones Zyte failed) to Chrome, at Chrome's pace.
+
+Pages that failed every attempt wait `retry_after` (6 hours),
 doubling, and are given up after `max_failures`.
 
 ### 7. Discover
@@ -397,9 +428,6 @@ if the user asks.
 
 ## Known gaps
 
-- A 200 bot-challenge page is recorded as `ok` by every fetcher except
-  `chrome` (which waits for `ready_selector`). Check pages while probing.
-  Backlog: ING-032.
 - Discover reads sitemaps only. A site without product sitemaps needs
   listing-page discovery, which isn't built.
 - One writing command at a time **per vendor**. Commands for different
