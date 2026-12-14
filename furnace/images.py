@@ -33,9 +33,11 @@ from furnace.records import FetchRecord, FetchResult, Kind, Outcome
 SETTLED = (Outcome.ok, Outcome.not_found)
 
 # Formats the apps and the vision models Enrich uses all take. Image CDNs pick
-# the format from the Accept header whatever the URL's extension: Costco's
-# serves AVIF to a browser-like Accept (2026-12-13), which the vision APIs
-# refuse. A stored image in any other format is fetched again.
+# the format from the Accept header whatever the URL's extension, and Costco's
+# ignores q-values: AVIF if the header names it (the vision APIs refuse AVIF),
+# else WebP if it names WebP, else JPEG (2026-12-13). This header gets WebP at
+# full resolution and about JPEG's size. A stored image in any other format is
+# fetched again.
 USABLE = ("image/jpeg", "image/png", "image/webp", "image/gif")
 ACCEPT = "image/jpeg,image/png;q=0.9,image/webp;q=0.8,image/*;q=0.5"
 

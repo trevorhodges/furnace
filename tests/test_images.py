@@ -95,7 +95,7 @@ def test_an_image_stored_in_a_format_the_models_refuse_is_due_again(tmp_path):
     index, _ = run(tmp_path, [url], FakeImages({url: (Outcome.ok, "image/avif")}))
     assert due([url], index) == [url]
     assert summary(index)["unusable format"] == 1
-    assert ACCEPT.startswith("image/jpeg")  # what we ask the CDN for first
+    assert "avif" not in ACCEPT  # CDNs serve AVIF whenever the header names it
     index, _ = run(tmp_path, [url], FakeImages())  # served as JPEG this time
     assert due([url], index) == []
 

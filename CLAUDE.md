@@ -31,9 +31,10 @@ make pilot ARGS="--fetchers jina zyte --limit 10"   # fetcher comparison (ING-01
 .venv/bin/python -m furnace images --vendor costco --status
 ```
 
-Images are fetched with plain HTTP, asking for JPEG first: image CDNs pick the
-format from the `Accept` header whatever the URL says, and Costco's serves AVIF
-to a browser's, which the vision APIs refuse. Attempts go to
+Images are fetched with plain HTTP. Image CDNs pick the format from the
+`Accept` header whatever the URL says, and Costco's ignores preferences: AVIF
+if the header names it (the vision APIs refuse AVIF), else WebP if named, else
+JPEG. Furnace's header gets WebP, full resolution and about JPEG's size. Attempts go to
 `bronze/_catalog/<vendor>/images.jsonl` under their own lock
 (`.images.lock`), not the page catalog, so an image fetch runs beside a page
 fetch for the same vendor. A URL is fetched again until it is stored in a
@@ -72,7 +73,7 @@ Generic code knows nothing about any vendor; each vendor is one module.
 | `furnace/bronze.py` | The write-once store: filesystem and S3 backends, bronze layout |
 | `furnace/catalog.py` | URLs, fetches and discovery runs: `FileCatalog` (local) and `MongoCatalog` (`ingest`) |
 | `furnace/fetch.py`, `furnace/__main__.py` | The Fetch step and the CLI |
-| `furnace/images.py` | The image fetch: `ImageIndex` (`images.jsonl`), `due`, the JPEG-first HTTP fetcher |
+| `furnace/images.py` | The image fetch: `ImageIndex` (`images.jsonl`), `due`, the image HTTP fetcher (no AVIF) |
 | `scripts/pilot.py` | Fetcher comparison over the test-data URLs |
 
 ## Adding a vendor
