@@ -13,7 +13,7 @@ from typing import Callable, Iterable, Optional, Sequence
 from furnace.bronze import BronzeStore
 from furnace.catalog import Catalog
 from furnace.discovery.model import FetchPlan
-from furnace.fetchers.base import Fetcher, backoff_delay
+from furnace.fetchers.base import Fetcher, FetcherUnavailable, backoff_delay
 from furnace.keys import canonical_url
 from furnace.records import FetchRecord, Kind, Outcome
 
@@ -61,7 +61,12 @@ def run_fetch(
                 break
             if attempt > 1:
                 sleep(retry_wait(attempt - 1))
-            result = fetcher.fetch(url)
+            try:
+                result = fetcher.fetch(url)
+            except FetcherUnavailable as e:
+                if pacer.halt(f"{fetcher.name} is unavailable: {e}"):
+                    logger.error("halting: %s; the rest stay due", pacer.reason)
+                break
             if (
                 complete
                 and result.outcome == Outcome.ok
@@ -114,11 +119,14 @@ def run_plans(
     delay_s: Optional[float] = None,
     sleep: Callable[[float], None] = time.sleep,
     retry_wait: Callable[[int], float] = backoff_delay,
+    on_halt: Optional[Callable[[str], None]] = None,
 ) -> tuple[list[FetchRecord], list[str]]:
     """Fetch product pages with the first plan; if it gives up on the site,
     carry on with the next plan, and so on. The URLs a plan didn't settle
     (never tried, or failed every attempt) go to the next one. Returns every
-    record, and the URLs no plan settled because the last one gave up too."""
+    record, and the URLs no plan settled because the last one gave up too.
+    A fetcher that is unavailable (FetcherUnavailable: out of credit) halts the
+    run instead: on_halt gets the reason, and no fallback is tried."""
     remaining = list(dict.fromkeys(canonical_url(u) for u in urls))
     records: list[FetchRecord] = []
     for i, plan in enumerate(plans):
@@ -141,6 +149,11 @@ def run_plans(
         records += got
         if not pacer.stopped:
             return records, []
+        if pacer.halted:  # the fetcher, not the site: don't fall back
+            if on_halt:
+                on_halt(pacer.reason)
+            done = {r.url for r in got if r.outcome in SETTLED}
+            return records, [u for u in remaining if u not in done]
         last = {r.url: r.outcome for r in got}  # attempts come in order
         remaining = [u for u in remaining if last.get(u) not in SETTLED]
         if i + 1 < len(plans) and remaining:
@@ -175,6 +188,7 @@ class Pacer:
         self.rng = rng or random.Random()
         self.failures = 0
         self.stopped = False
+        self.halted = False
         self.reason = ""
         self._lock = threading.Lock()
 
@@ -224,3 +238,13 @@ class Pacer:
                 self.reason = self.reason or (
                     f"{failed} of the last {window} pages failed"
                 )
+
+    def halt(self, reason: str) -> bool:
+        """Stop the run for a reason that isn't the site's (the fetcher is
+        unavailable). True for the first caller only, so it is logged once."""
+        with self._lock:
+            first = not self.halted
+            self.stopped = self.halted = True
+            if first:
+                self.reason = reason
+            return first

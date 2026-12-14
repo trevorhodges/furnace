@@ -9,13 +9,22 @@ from typing import Any, Optional
 
 import httpx
 
-from furnace.fetchers.base import Fetcher, backoff_delay, outcome_for_status
+from furnace.fetchers.base import (
+    Fetcher,
+    FetcherUnavailable,
+    backoff_delay,
+    outcome_for_status,
+)
 from furnace.records import FetchResult, Outcome
 
 ENDPOINT = "https://api.zyte.com/v1/extract"
 # 520: Zyte couldn't get a ban-free response in time. 521 is meant to be
 # permanent, but Zyte's docs say it is sometimes a misflagged ban.
-RETRY_STATUSES = {520, 521}
+# 429: over the account's rate limit.
+RETRY_STATUSES = {429, 520, 521}
+# The account can't fetch at all: 401 a bad key, 402 payment, 403 suspended
+# (spent credit or a reached spending limit suspends it until topped up).
+ACCOUNT_STATUSES = {401, 402, 403}
 
 
 class ZyteFetcher(Fetcher):
@@ -76,6 +85,8 @@ class ZyteFetcher(Fetcher):
             detail = f"zyte {response.status_code}: {data.get('title') or ''}"
             if data.get("detail"):
                 detail += f" ({data['detail']})"
+            if response.status_code in ACCOUNT_STATUSES:
+                raise FetcherUnavailable(detail)
             outcome = (
                 Outcome.blocked
                 if response.status_code in RETRY_STATUSES

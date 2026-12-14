@@ -203,6 +203,7 @@ def cmd_fetch(args, settings, vendor, store, catalog) -> int:
                 }
             )
         ]
+    halted: list[str] = []
     records, left = run_plans(
         urls,
         plans,
@@ -213,6 +214,7 @@ def cmd_fetch(args, settings, vendor, store, catalog) -> int:
         complete=vendor.page_complete,
         concurrency=args.concurrency,
         delay_s=args.delay,
+        on_halt=halted.append,
     )
     final = {r.url: r for r in records}  # each URL's last attempt
     outcomes = Counter(r.outcome.value for r in final.values())
@@ -226,6 +228,9 @@ def cmd_fetch(args, settings, vendor, store, catalog) -> int:
         + ", ".join(f"{k} {v}" for k, v in outcomes.items()),
         file=sys.stderr,
     )
+    if left and halted:
+        print(f"halted: {halted[0]}; {len(left)} pages stay due", file=sys.stderr)
+        return 3
     return 0 if outcomes.get("ok", 0) == len(final) == len(unique) else 1
 
 

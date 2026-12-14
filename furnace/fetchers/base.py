@@ -34,6 +34,12 @@ def backoff_delay(
     return rng(3.0, 3.0 + min(6.0 * 2 ** (attempt - 1), 60.0))
 
 
+class FetcherUnavailable(Exception):
+    """The fetcher can't serve anyone right now (out of credit, a suspended
+    account, a bad key): not the vendor's doing. The run halts and does not
+    fall back to another fetcher; the pages stay due."""
+
+
 class Fetcher(ABC):
     """Downloads one URL. Never parses what it gets."""
 

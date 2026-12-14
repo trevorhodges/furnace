@@ -189,3 +189,66 @@ def test_a_plan_that_finishes_ends_the_run(tmp_path):
         sleep=lambda s: None,
     )
     assert left == [] and len(records) == 2 and chrome.calls == []
+
+
+def test_an_unavailable_fetcher_halts_the_run_without_falling_back(tmp_path):
+    from furnace.fetchers.base import FetcherUnavailable
+
+    class OutOfCredit(Scripted):
+        def fetch(self, url):
+            if len(self.calls) >= 2:
+                self.calls.append(url)
+                raise FetcherUnavailable("zyte 403: account suspended")
+            return super().fetch(url)
+
+    store, catalog = setup(tmp_path)
+    urls = [url(i) for i in range(6)]
+    zyte, chrome = OutOfCredit("zyte"), Scripted("chrome")
+    fetchers = {"zyte": zyte, "chrome": chrome}
+    plans = [
+        FetchPlan(fetcher="zyte", delay_s=0, attempts=3, give_up_above=0.25),
+        FetchPlan(fetcher="chrome", delay_s=0),
+    ]
+    halted = []
+    records, left = run_plans(
+        urls,
+        plans,
+        open_fetcher=lambda plan: fetchers[plan.fetcher],
+        vendor="westelm",
+        store=store,
+        catalog=catalog,
+        sleep=lambda s: None,
+        retry_wait=lambda n: 0,
+        on_halt=halted.append,
+    )
+    assert [r.outcome for r in records] == [Outcome.ok, Outcome.ok]
+    assert left == urls[2:] and chrome.calls == []
+    assert halted and "account suspended" in halted[0]
+    assert len(zyte.calls) == 3  # no retries once it's out: one call, then halt
+
+
+def test_zyte_account_errors_raise_and_rate_limits_retry():
+    import httpx
+    import pytest
+
+    from furnace.fetchers.base import FetcherUnavailable
+    from furnace.fetchers.zyte import ZyteFetcher
+
+    def client(status, body):
+        return httpx.Client(
+            transport=httpx.MockTransport(lambda req: httpx.Response(status, json=body))
+        )
+
+    suspended = {"type": "/auth/account-suspended", "title": "Account Suspended"}
+    z = ZyteFetcher("key", {"retries": 2}, client=client(403, suspended))
+    with pytest.raises(FetcherUnavailable, match="Account Suspended"):
+        z.fetch(url(1))
+
+    slept = []
+    limited = {"type": "/limits/over-user-limit", "title": "User Rate Limit"}
+    z = ZyteFetcher(
+        "key", {"retries": 2}, client=client(429, limited), sleep=slept.append
+    )
+    result = z.fetch(url(1))
+    assert result.attempts == 3 and len(slept) == 2
+    assert result.outcome == Outcome.blocked and result.billed is False
