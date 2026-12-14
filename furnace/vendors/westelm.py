@@ -60,13 +60,15 @@ class WestElm(Vendor):
     # own profile, so it can run beside Costco's. At 90s, 5 pages in a row got a
     # 403 after 223 good ones (2026-12-13); after an hour's wait 120s got
     # through, then stopped on 403s again while Pottery Barn ran: the two
-    # Williams-Sonoma sites seem to share one limit. 180s each when both run,
-    # ~20 pages an hour.
+    # Williams-Sonoma sites seem to share one limit. But at 180s, alone, it
+    # blocked again after ~50 pages: each session gets 50-220 pages, then 403s
+    # that lift within ~3 hours. 240s (~15 an hour), run in bursts that rest
+    # 3 hours after each stop, until a better way is found.
     page_fetch = FetchPlan(
         fetcher="chrome",
         options={"profile": "westelm"},
         concurrency=1,
-        delay_s=180.0,
+        delay_s=240.0,
         jitter=0.5,
         max_delay_s=300.0,
         stop_after_failures=5,
