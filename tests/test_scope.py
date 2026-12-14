@@ -71,7 +71,10 @@ def test_colours_and_materials_never_exclude(slug):
         "glide-bikes-12-ezee-glider-balance-bike",
         "pokmon-collectors-chest-plus-pencil-case",
         "vita-keyhole-4-x-4-composting-garden-bed",
-        "stag-pacifica-outdoor-table-tennis-table-with-accessories-gray",
+        "table-tennis-paddle-set",
+        "intex-pool-float",
+        "elongated-toilet-seat",
+        "board-game-night-bundle",
         "sunvilla-13ft-round-3-tier-cantilever-umbrella",
         "queen-mattress",
         "satin-nickel-cabinet-knob-10-pack",
@@ -108,6 +111,22 @@ def test_every_vocabulary_furniture_type_is_in_scope():
     ],
 )
 def test_outdoor_furniture_is_in(slug):
+    assert FURNITURE.decide(slug).in_scope, FURNITURE.decide(slug)
+
+
+@pytest.mark.parametrize(
+    "slug",
+    [
+        # ING-043: types vocabulary 9 has that single words used to exclude
+        "stag-pacifica-outdoor-table-tennis-table-with-accessories-gray",
+        "playcraft-sport-7-ft-pool-table",
+        "triumph-48-in-air-hockey-game-table",
+        "ashby-5-piece-living-room-set",
+        "rolling-kitchen-cart-with-butcher-block-top",
+        "3-shelf-over-the-toilet-storage-cabinet",
+    ],
+)
+def test_borderline_types_are_in(slug):
     assert FURNITURE.decide(slug).in_scope, FURNITURE.decide(slug)
 
 

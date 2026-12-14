@@ -146,6 +146,7 @@ FURNITURE = KeywordScope.of(
         "dining set",
         "dining collection",
         "dining room set",
+        "living room set",
         # storage and media
         "bookcase",
         "bookshelf",
@@ -164,9 +165,18 @@ FURNITURE = KeywordScope.of(
         "lateral file",
         # kitchen and bath (not vocabulary types)
         "kitchen island",
+        "kitchen cart",
+        "island cart",
+        "over the toilet",  # bathroom storage; covers the exclusion "toilet"
         "vanity",
         "sink vanity",  # covers the exclusion "sink"
         "bath vanity",  # covers the exclusion "bath"
+        # game tables (the user's call, 2026-12-13); each covers an exclusion
+        "game table",
+        "pool table",
+        "billiard table",
+        "table tennis table",
+        "ping pong table",
         # office
         "desk",
         "workstation",
