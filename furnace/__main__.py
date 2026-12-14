@@ -5,6 +5,7 @@ python -m furnace fetch --vendor costco --due     due product pages -> bronze
 python -m furnace fetch --vendor costco URL ...   these URLs -> bronze
 python -m furnace status --vendor costco          what the catalog holds
 python -m furnace urls --vendor costco --in-scope one URL per line
+python -m furnace images --vendor costco --urls-file F   image URLs -> bronze
 """
 
 from __future__ import annotations
@@ -104,6 +105,23 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["ok", "never", "failed"],
         help="ok: we hold a good page; failed: tried, never got one",
     )
+    images = sub.add_parser(
+        "images",
+        help="fetch image URLs (from Foundry's vendor records) into bronze",
+    )
+    vendor_arg(images)
+    images.add_argument(
+        "--urls-file", type=Path, help="one image URL per line ('-' for stdin)"
+    )
+    images.add_argument("--limit", type=int, help="at most this many")
+    images.add_argument("--concurrency", type=int, default=2)
+    images.add_argument("--delay", type=float, default=0.5, help="seconds per worker")
+    images.add_argument(
+        "--dry-run", action="store_true", help="say how many are due; fetch nothing"
+    )
+    images.add_argument(
+        "--status", action="store_true", help="summarise the image index"
+    )
     return parser
 
 
@@ -115,6 +133,8 @@ def main(argv=None) -> int:
     if args.store:
         settings.store = args.store
     vendor = get_vendor(args.vendor)
+    if args.command == "images":  # never opens the page catalog
+        return cmd_images(args, settings, vendor)
     store, catalog = open_stores(settings)
     try:
         if args.command in ("discover", "fetch"):
@@ -258,6 +278,60 @@ def cmd_urls(args, settings, vendor, store, catalog) -> int:
         if wanted[args.fetched]:
             print(e.url)
     return 0
+
+
+def cmd_images(args, settings, vendor) -> int:
+    from furnace.images import (
+        ImageIndex,
+        ImageIndexBusy,
+        due,
+        image_fetcher,
+        run_images,
+        summary,
+    )
+
+    if settings.store != "local":
+        print("furnace: images run on the local store only for now", file=sys.stderr)
+        return 2
+    index = ImageIndex(settings.local_dir, vendor.name)
+    if args.status:
+        print(", ".join(f"{k} {v}" for k, v in summary(index).items()))
+        return 0
+    if not args.urls_file:
+        print("furnace: images needs --urls-file (or --status)", file=sys.stderr)
+        return 2
+    text = (
+        sys.stdin.read() if str(args.urls_file) == "-" else args.urls_file.read_text()
+    )
+    urls = [u.strip() for u in text.splitlines() if u.strip()]
+    todo = due(urls, index)
+    print(f"{len(urls)} image URLs, {len(todo)} due", file=sys.stderr)
+    if args.limit is not None:
+        todo = todo[: args.limit]
+    if args.dry_run or not todo:
+        return 0
+    store = BronzeStore(FilesystemBackend(settings.local_dir))
+    try:
+        with image_fetcher() as fetcher:
+            records = run_images(
+                todo,
+                vendor=vendor.name,
+                fetcher=fetcher,
+                store=store,
+                index=index,
+                pacer=Pacer(args.delay, jitter=0.3, stop_after_failures=10),
+                concurrency=args.concurrency,
+            )
+    except ImageIndexBusy as e:
+        print(f"furnace: {e}", file=sys.stderr)
+        return 2
+    finally:
+        index.close()
+    outcomes = Counter(r.outcome.value for r in records)
+    if len(records) < len(todo):
+        outcomes["not tried (stopped)"] = len(todo) - len(records)
+    print(f"fetched {len(records)}: {_counts(outcomes.elements())}", file=sys.stderr)
+    return 0 if outcomes.get("ok", 0) == len(records) else 1
 
 
 def _counts(values) -> str:

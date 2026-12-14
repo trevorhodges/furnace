@@ -25,7 +25,19 @@ make status VENDOR=costco      # what the catalog holds
 .venv/bin/python -m furnace urls --vendor costco --in-scope --fetched ok   # URL list
 .venv/bin/python -m furnace fetch --vendor costco URL ...   # specific pages
 make pilot ARGS="--fetchers jina zyte --limit 10"   # fetcher comparison (ING-017)
+# Images (ING-019): URLs come from Foundry's vendor records
+../foundry/.venv/bin/python -m foundry image-urls --vendor costco > /tmp/costco-images.txt
+.venv/bin/python -m furnace images --vendor costco --urls-file /tmp/costco-images.txt [--limit N] [--dry-run]
+.venv/bin/python -m furnace images --vendor costco --status
 ```
+
+Images are fetched with plain HTTP, asking for JPEG first: image CDNs pick the
+format from the `Accept` header whatever the URL says, and Costco's serves AVIF
+to a browser's, which the vision APIs refuse. Attempts go to
+`bronze/_catalog/<vendor>/images.jsonl` under their own lock
+(`.images.lock`), not the page catalog, so an image fetch runs beside a page
+fetch for the same vendor. A URL is fetched again until it is stored in a
+usable format (JPEG, PNG, WebP, GIF) or the vendor says it's gone.
 
 Costco pages come through `--fetcher chrome` (its default): real Chrome in a
 visible window, with Furnace's own profile in `~/.furnace/chrome-profile`
@@ -60,6 +72,7 @@ Generic code knows nothing about any vendor; each vendor is one module.
 | `furnace/bronze.py` | The write-once store: filesystem and S3 backends, bronze layout |
 | `furnace/catalog.py` | URLs, fetches and discovery runs: `FileCatalog` (local) and `MongoCatalog` (`ingest`) |
 | `furnace/fetch.py`, `furnace/__main__.py` | The Fetch step and the CLI |
+| `furnace/images.py` | The image fetch: `ImageIndex` (`images.jsonl`), `due`, the JPEG-first HTTP fetcher |
 | `scripts/pilot.py` | Fetcher comparison over the test-data URLs |
 
 ## Adding a vendor
@@ -71,6 +84,8 @@ Discover, and running the fetch.
 ## Rules
 
 - Bronze is write-once: a re-fetch adds a snapshot, nothing is overwritten.
+  Local writes go to a temporary file linked into place, so an interrupted
+  write never leaves a partial object.
 - Every fetch, failed ones included, gets a catalog record.
 - Fetchers (`zyte`, `jina`, `http`, `playwright`) are interchangeable and return
   the same fetch record. Only usage-billed services, no monthly fees.

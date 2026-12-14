@@ -15,6 +15,8 @@ the catalog be rebuilt from it.
 from __future__ import annotations
 
 import gzip
+import os
+import threading
 import uuid
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -70,13 +72,24 @@ class FilesystemBackend(Backend):
         return self._path(key).exists()
 
     def write(self, key: str, data: bytes, content_type: str) -> None:
+        """Write once, all or nothing: the bytes go to a temporary file that is
+        then linked into place, so an interrupted write never leaves a partial
+        object for a later write to mistake as stored."""
         path = self._path(key)
         path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            raise AlreadyExists(key)
+        tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
         try:
-            with open(path, "xb") as f:  # x: fail if it exists
+            with open(tmp, "wb") as f:
                 f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            os.link(tmp, path)  # fails if it exists: never overwrites
         except FileExistsError as e:
             raise AlreadyExists(key) from e
+        finally:
+            tmp.unlink(missing_ok=True)
 
     def read(self, key: str) -> bytes:
         return self._path(key).read_bytes()
