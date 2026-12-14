@@ -64,6 +64,13 @@ class FetchPlan(BaseModel):
     max_delay_s: float = 300.0
     # this many consecutive failures ends the run; the rest stay due
     stop_after_failures: Optional[int] = None
+    # tries per URL while it fails, a backoff apart (cheap when the fetcher
+    # rotates IPs and bills only for success, as Zyte does)
+    attempts: int = 1
+    # give up on the site when more than this share of the last give_up_window
+    # URLs failed every attempt; the vendor's next plan, if any, carries on
+    give_up_above: Optional[float] = None
+    give_up_window: int = 20
 
 
 class RetryPolicy(BaseModel):

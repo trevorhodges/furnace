@@ -29,7 +29,7 @@ from urllib.parse import unquote, urlsplit
 
 from furnace.discovery.model import FetchPlan, ProductRef, RetryPolicy, SitemapSource
 from furnace.discovery.scope import FURNITURE
-from furnace.vendors.base import Vendor
+from furnace.vendors.base import Vendor, has_product_json_ld
 
 _HOSTS = {"www.costco.com", "costco.com"}
 _NEW = re.compile(r"^/p/-/(?P<slug>[^/]+)/(?P<item>\d+)/?$")
@@ -66,6 +66,10 @@ class Costco(Vendor):
             "gift card",
         ],
     )
+
+    def page_complete(self, body: bytes) -> bool:
+        # all 1,194 pages fetched by 2026-12-14 carry it; a Kasada challenge doesn't
+        return has_product_json_ld(body)
 
     def product_ref(self, url: str) -> Optional[ProductRef]:
         parts = urlsplit(url.strip())

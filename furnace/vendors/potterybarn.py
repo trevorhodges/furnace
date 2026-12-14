@@ -53,7 +53,7 @@ from urllib.parse import unquote, urlsplit
 
 from furnace.discovery.model import FetchPlan, ProductRef, RetryPolicy, SitemapSource
 from furnace.discovery.scope import FURNITURE
-from furnace.vendors.base import Vendor
+from furnace.vendors.base import Vendor, has_product_json_ld
 
 _HOSTS = {"www.potterybarn.com", "potterybarn.com"}
 _PRODUCT = re.compile(r"^/products/(?P<slug>[^/]+)/?$")
@@ -71,17 +71,40 @@ class PotteryBarn(Vendor):
         )
     ]
     discovery_fetch = FetchPlan(fetcher="http", delay_s=5.0, jitter=0.3)
+    # Zyte's browser mode, from 2026-12-14. In a probe 29 of 30 pages were
+    # complete, with the same JSON-LD variants, images and swatches as Chrome;
+    # the 30th was a half-rendered 200, which page_complete rejects, so it is
+    # retried. Zyte's plain mode gets a page without the product: the JSON-LD is
+    # added by JavaScript. Zyte rotates IPs and bills only for success, so: 8 at
+    # a time, 3 tries per page, and give up on Zyte if more than a quarter of 20
+    # pages fail all three.
+    page_fetch = FetchPlan(
+        fetcher="zyte",
+        options={"mode": "browser", "retries": 2},
+        concurrency=8,
+        delay_s=1.0,
+        jitter=0.5,
+        max_delay_s=60.0,
+        attempts=3,
+        give_up_above=0.25,
+        give_up_window=20,
+    )
+    # Then real Chrome on this machine, slowly.
     # Plain HTTP gets a 403 (2026-12-12); real Chrome got 10 of 10. Its own
     # profile, so it can run beside Costco's and West Elm's. ~20 pages an hour:
     # at 90s and 150s apart the site began to block after 1.5-4 hours.
-    page_fetch = FetchPlan(
-        fetcher="chrome",
-        options={"profile": "potterybarn"},
-        concurrency=1,
-        delay_s=180.0,
-        jitter=0.5,
-        max_delay_s=300.0,
-        stop_after_failures=5,
+    page_fallbacks = (
+        FetchPlan(
+            fetcher="chrome",
+            options={"profile": "potterybarn"},
+            concurrency=1,
+            delay_s=180.0,
+            jitter=0.5,
+            max_delay_s=300.0,
+            stop_after_failures=5,
+            give_up_above=0.5,
+            give_up_window=8,
+        ),
     )
     retry = RetryPolicy(retry_after=timedelta(hours=6), max_failures=5)
 
@@ -94,6 +117,9 @@ class PotteryBarn(Vendor):
             "swatch",
         ],
     )
+
+    def page_complete(self, body: bytes) -> bool:
+        return has_product_json_ld(body)
 
     def product_ref(self, url: str) -> Optional[ProductRef]:
         parts = urlsplit(url.strip())

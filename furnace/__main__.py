@@ -22,9 +22,10 @@ from furnace.catalog import Catalog, CatalogBusy, FileCatalog, MongoCatalog
 from furnace.config import Settings
 from furnace.discovery.model import UrlStatus
 from furnace.discovery.run import run_discover
-from furnace.fetch import Pacer, run_fetch
+from furnace.fetch import Pacer, run_plans
 from furnace.fetchers import NAMES, make_fetcher
-from furnace.records import Kind, utc_now
+from furnace.keys import canonical_url
+from furnace.records import utc_now
 from furnace.selection import select_due
 from furnace.vendors import VENDORS, get_vendor
 
@@ -186,33 +187,46 @@ def cmd_fetch(args, settings, vendor, store, catalog) -> int:
         return 0
     # Product URLs in their canonical form, so fetches land on the product's entry
     urls = [ref.url if (ref := vendor.product_ref(u)) else u for u in urls]
-    plan = vendor.page_fetch
-    fetcher_name = args.fetcher or plan.fetcher
-    options = (
-        dict(args.option)
-        if args.option is not None
-        else (plan.options if fetcher_name == plan.fetcher else {})
+    plans = vendor.page_plans
+    if args.fetcher or args.option is not None:
+        # One fetcher, as asked: no fallbacks
+        name = args.fetcher or plans[0].fetcher
+        same = [p for p in plans if p.fetcher == name]
+        base = same[0] if same else plans[0]
+        plans = [
+            base.model_copy(
+                update={
+                    "fetcher": name,
+                    "options": dict(args.option)
+                    if args.option is not None
+                    else (base.options if same else {}),
+                }
+            )
+        ]
+    records, left = run_plans(
+        urls,
+        plans,
+        open_fetcher=lambda plan: make_fetcher(plan.fetcher, settings, plan.options),
+        vendor=vendor.name,
+        store=store,
+        catalog=catalog,
+        complete=vendor.page_complete,
+        concurrency=args.concurrency,
+        delay_s=args.delay,
     )
-    with make_fetcher(fetcher_name, settings, options) as fetcher:
-        records = run_fetch(
-            urls,
-            vendor=vendor.name,
-            fetcher=fetcher,
-            store=store,
-            catalog=catalog,
-            kind=Kind.page,
-            concurrency=args.concurrency or plan.concurrency,
-            pacer=Pacer.of(plan, args.delay),
-        )
-    outcomes = Counter(r.outcome.value for r in records)
-    if len(records) < len(set(urls)):
-        outcomes["not tried (stopped)"] = len(set(urls)) - len(records)
+    final = {r.url: r for r in records}  # each URL's last attempt
+    outcomes = Counter(r.outcome.value for r in final.values())
+    unique = set(canonical_url(u) for u in urls)
+    if len(final) < len(unique):
+        outcomes["not tried (stopped)"] = len(unique) - len(final)
+    by_fetcher = Counter(r.fetcher for r in final.values())
     print(
-        f"fetched {len(records)}: "
+        f"fetched {len(final)} pages in {len(records)} attempts "
+        f"({', '.join(f'{k} {v}' for k, v in by_fetcher.items())}): "
         + ", ".join(f"{k} {v}" for k, v in outcomes.items()),
         file=sys.stderr,
     )
-    return 0 if outcomes.get("ok", 0) == len(records) else 1
+    return 0 if outcomes.get("ok", 0) == len(final) == len(unique) else 1
 
 
 def cmd_status(args, settings, vendor, store, catalog) -> int:

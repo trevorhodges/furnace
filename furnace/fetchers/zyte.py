@@ -22,7 +22,8 @@ class ZyteFetcher(Fetcher):
     """options: mode ("browser" or "http"), geolocation, actions, retries."""
 
     name = "zyte"
-    max_concurrency = 4
+    # Zyte spreads requests over its own IPs; the plan's concurrency is the limit
+    max_concurrency = 16
 
     def __init__(self, api_key: str, options=None, client=None, sleep=time.sleep):
         super().__init__(options, sleep)
